@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-24T15:14:33.371Z",
+  "buildTime": "2026-12-24T15:26:16.670Z",
   "sources": [
     {
       "id": "MangaDemon",
@@ -98,25 +98,13 @@
       "intents": 21
     },
     {
-      "id": "ReadAllComics",
-      "name": "ReadAllComics",
-      "author": "Netsky",
-      "desc": "Unofficial, unverified compatibility update. Unavailable — original website displays unrelated content. Network access disabled for safety.",
-      "website": "https://github.com/TheNetsky",
-      "contentRating": "EVERYONE",
-      "version": "1.0.2",
-      "icon": "icon.png",
-      "websiteBaseURL": "https://github.com/Vishingvell/Paperback-Extensions-0.8#source-status",
-      "intents": 5
-    },
-    {
       "id": "ReadComicsOnline",
       "name": "ReadComicsOnline",
       "author": "Netsky",
-      "desc": "Unofficial, unverified compatibility update. Updated catalogue routes and selectors; live access remains unverified.",
+      "desc": "Unofficial, unverified compatibility update. Experimental: updated catalogue and explicit challenge handling; Paperback 0.8 session access remains unverified.",
       "website": "https://github.com/TheNetsky",
       "contentRating": "MATURE",
-      "version": "2.0.6",
+      "version": "2.0.7",
       "icon": "icon.png",
       "tags": [],
       "websiteBaseURL": "https://readcomicsonline.ru",

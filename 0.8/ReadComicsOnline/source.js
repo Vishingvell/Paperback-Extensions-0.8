@@ -14855,12 +14855,12 @@ var _Sources = (() => {
   // src/ReadComicsOnline/ReadComicsOnline.ts
   var RCO_DOMAIN = "https://readcomicsonline.ru";
   var ReadComicsOnlineInfo = {
-    version: "2.0.6",
+    version: "2.0.7",
     name: "ReadComicsOnline",
     icon: "icon.png",
     author: "Netsky",
     authorWebsite: "https://github.com/TheNetsky",
-    description: "Updated catalogue routes and selectors; live access remains unverified.",
+    description: "Experimental: updated catalogue and explicit challenge handling; Paperback 0.8 session access remains unverified.",
     contentRating: import_types2.ContentRating.MATURE,
     websiteBaseURL: RCO_DOMAIN,
     sourceTags: [],
@@ -14868,24 +14868,11 @@ var _Sources = (() => {
   };
   var ReadComicsOnline = class {
     constructor() {
+      // Leave HTTP headers and the normal browser session to Paperback's native
+      // request manager. Do not import challenge cookies or override its user agent.
       this.requestManager = App.createRequestManager({
-        requestsPerSecond: 4,
-        requestTimeout: 15e3,
-        interceptor: {
-          interceptRequest: async (request) => {
-            request.headers = {
-              ...request.headers ?? {},
-              ...{
-                "referer": `${RCO_DOMAIN}/`,
-                "user-agent": await this.requestManager.getDefaultUserAgent()
-              }
-            };
-            return request;
-          },
-          interceptResponse: async (response) => {
-            return response;
-          }
-        }
+        requestsPerSecond: 2,
+        requestTimeout: 15e3
       });
     }
     getMangaShareUrl(mangaId) {
@@ -14963,22 +14950,22 @@ var _Sources = (() => {
       });
     }
     validateResponse(response) {
-      if (response.status === 403 || response.status === 503) {
-        throw new Error(`ReadComicsOnline is blocked or unavailable (HTTP ${response.status}). The source has not been live-verified.`);
+      const data2 = typeof response.data === "string" ? response.data : "";
+      const mitigation = Object.entries(response.headers ?? {}).find(([key]) => key.toLowerCase() === "cf-mitigated")?.[1];
+      const challengePage = /<title[^>]*>\s*Just a moment\s*(?:\.\.\.|…)\s*<\/title>/i.test(data2) || /(?:id=["']challenge-form["']|window\._cf_chl_opt\s*=)/i.test(data2);
+      if (String(mitigation ?? "").toLowerCase() === "challenge" || challengePage || response.status === 403 || response.status === 503) {
+        throw new Error("ReadComicsOnline access denied (HTTP " + response.status + "). Complete the normal Paperback cloud-icon verification. If it repeats, the site is not accepting the app session; its catalogue cannot be loaded.");
       }
-      if (response.status < 200 || response.status >= 300 || typeof response.data !== "string") {
+      if (response.status < 200 || response.status >= 300 || !data2.trim()) {
         throw new Error("ReadComicsOnline returned an unexpected response (HTTP " + response.status + ").");
       }
-      return response.data;
+      return data2;
     }
+    // Use the documented Paperback 0.8 native session entry point as-is.
     async getCloudflareBypassRequestAsync() {
       return App.createRequest({
         url: RCO_DOMAIN,
-        method: "GET",
-        headers: {
-          "referer": `${RCO_DOMAIN}/`,
-          "user-agent": await this.requestManager.getDefaultUserAgent()
-        }
+        method: "GET"
       });
     }
   };
