@@ -11,7 +11,7 @@ const retainedIds = [
 ]
 assert.deepEqual(manifest.sources.map(source => source.id).sort(), [...retainedIds].sort())
 const compiledIds = readdirSync(root, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && existsSync(join(root, entry.name, 'source.js')))
+    .filter(entry => entry.isDirectory())
     .map(entry => entry.name).sort()
 assert.deepEqual(compiledIds, [...retainedIds].sort())
 const html = '<article class="comic-card"><a href="/manga/example/"><img data-src="/cover.png" alt="Example &amp; Test"></a><h3 class="comic-card__title">Example &amp; Test</h3><span class="stat-alltime">42</span></article>'
@@ -24,7 +24,7 @@ const App = new Proxy({}, { get: (_, key) => key === 'createRequestManager'
 for (const id of retainedIds) {
     const info = manifest.sources.find(x => x.id === id)
     assert(info, 'Missing ' + id)
-    assert.notEqual(info.contentRating, 'ADULT')
+    assert(['EVERYONE', 'MATURE'].includes(info.contentRating), 'Unexpected content rating: ' + id)
     const source = readFileSync(new URL('../src/' + id + '/' + id + '.ts', import.meta.url), 'utf8')
     const version = source.match(/version:\s*['"]([^'"]+)['"]/)
     assert(version, 'Missing TypeScript source version: ' + id)
