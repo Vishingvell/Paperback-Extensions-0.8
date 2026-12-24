@@ -1,46 +1,55 @@
-# Paperback 0.8 Compatibility (Unofficial)
+# Paperback Extensions 0.8
 
-**Unverified community update. Not an official Paperback or upstream release.** This is an official GitHub fork (not an official update) of the original [Netsky's Extensions 0.8](https://github.com/TheNetsky/netskys-extensions/tree/0.8). Original source authorship, author links, source IDs and license notices remain unchanged. Thanks to a community extension developer for pointing out that fixes should be made in TypeScript and compiled rather than editing generated JavaScript. That contributor is intentionally not named.
+**Unofficial community compatibility update. Not verified or endorsed by Paperback or the upstream maintainer.**
 
-The pinned upstream revision is [25d5ae95f7da714223e593afd4d46a29a38c1bf7](https://github.com/TheNetsky/netskys-extensions/commit/25d5ae95f7da714223e593afd4d46a29a38c1bf7). The upstream LICENSE is retained; the original package metadata also declares GPL-3.0-or-later. No ownership or official endorsement is claimed.
+A GitHub fork of the original [Netsky's Extensions 0.8](https://github.com/TheNetsky/netskys-extensions/tree/0.8). Original source authorship, author links, source IDs, upstream LICENSE and package license notices are retained. Thanks to a community extension developer for advising us to fix and compile the TypeScript source instead of editing generated JavaScript. No ownership of the original collection is claimed.
 
-## Quick install (Paperback 0.8)
+## Install
 
-**[Add to Paperback](https://vishingvell.github.io/Paperback-SourceFixes/)**
+**[Add to Paperback](https://vishingvell.github.io/Paperback-Extensions-0.8/0.8/)**
 
-Open the installation page on your iPhone or iPad, then tap **Add to Paperback** to open the app. If the GitHub Pages site is not available yet, use the manual repository URL in the Install section below.
+Open the page on an iPhone or iPad with Paperback 0.8, then tap **Add to Paperback**. Alternatively, add this base URL in External Sources:
 
-## Changes
-- Pin compatible Cheerio 1.0.0 and its HTML parser dependencies instead of resolving newer parsers that depend on missing Base64 globals in Paperback 0.8.
-- McReader 2.0.14 implements the current catalogue API, section pagination, search and genre parsing in TypeScript.
-- Rebuild the entire nine-source collection with the Paperback 0.8.7 toolchain. The retained source IDs and content ratings are unchanged. Sources rated ADULT upstream are excluded.
-- Regression tests initialize each compiled bundle without Node Buffer or browser atob, and exercise McReader with synthetic fixtures.
+`https://vishingvell.github.io/Paperback-Extensions-0.8/0.8`
 
-The legacy npm dependency audit reported 25 vulnerabilities in the full build dependency tree (including one critical); this is not a security-reviewed release, and their applicability to generated bundles has not been assessed.
+[Repository manifest](https://vishingvell.github.io/Paperback-Extensions-0.8/0.8/versioning.json)
 
-The other sources receive a shared build compatibility update only. Their live sites, chapters and iOS behavior are **not** confirmed. This is an experimental community build, not verified by Paperback or the upstream maintainer.
+Existing installations using the [previous distribution repository](https://github.com/Vishingvell/Paperback-SourceFixes) retain their old installation URL during migration. New users should install from this fork's Pages site.
 
-## Source development and build
+## Available sources
 
-This branch contains the actual TypeScript source changes, with the original upstream commit as its parent. Only the nine retained extensions are present in this branch's source collection. Other inherited upstream branches and history are preserved by GitHub's fork mechanism; they are not part of our maintained release.
+- MangaDemon
+- MangaFox
+- MangaHasu
+- MangaHere
+- MangaKatana
+- Mangahub
+- McReader
+- ReadAllComics
+- ReadComicsOnline
+
+Only these nine sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork.
+
+## Updates
+
+- Pin compatible Cheerio and its HTML parser dependencies to resolve missing Base64 globals in Paperback 0.8.
+- McReader 2.0.14 updates catalogue, Discover sections, pagination, search and genre parsing.
+- Rebuild the nine-source collection using the Paperback 0.8.7 toolchain without editing generated JavaScript.
+- Test all compiled bundles for initialization and the Discover method without Node Buffer or browser atob; test McReader with synthetic fixtures.
+
+Other sources receive a shared build compatibility update only. Live site availability, chapters, and behavior on an actual iPhone are not confirmed. The legacy npm audit previously identified vulnerabilities in the full build dependency tree, including one critical finding; applicability to generated bundles has not been assessed. This is not a security-reviewed release.
+
+## Development and deployment
+
+The source branch is `compat-0.8`, based on [upstream revision 25d5ae95](https://github.com/TheNetsky/netskys-extensions/commit/25d5ae95f7da714223e593afd4d46a29a38c1bf7). The `gh-pages` branch contains the generated publication only. GitHub Actions installs the locked dependencies, bundles and tests the source, updates `gh-pages` without retaining unrelated inherited deployments, and publishes the same validated snapshot to GitHub Pages. Pages uses the GitHub Actions publishing source so the built-in token can deploy without a separate personal access token.
 
 ```sh
-git clone --branch compat-0.8 https://github.com/Vishingvell/Paperback-SourceFixes-Fork.git
-cd Paperback-SourceFixes-Fork
-npm install
-npm run bundle
-# Pass the generated directory containing versioning.json:
-node compat/test.mjs path/to/bundle
+git clone --branch compat-0.8 https://github.com/Vishingvell/Paperback-Extensions-0.8.git
+cd Paperback-Extensions-0.8
+npm ci --ignore-scripts
+mkdir -p bundles
+npm run bundle -- --folder=0.8
+node compat/test.mjs bundles/0.8
 ```
 
-Never hand-edit generated source.js files. The existing independent [release repository](https://github.com/Vishingvell/Paperback-SourceFixes) remains the distribution endpoint.
-
-## Install (Paperback 0.8 only)
-
-Add this repository URL in Paperback's external sources settings:
-
-`https://raw.githubusercontent.com/Vishingvell/Paperback-SourceFixes/main`
-
-The separate distribution repository preserves the existing installation URL. The source-level changes are maintained here. The published files are generated from TypeScript and passed the synthetic initialization and McReader fixture checks. This still is not verified on an actual iPhone or approved by the upstream developers.
-
-The repository base URL is entered inside Paperback; opening the bare raw URL in a web browser may display a 404 because it is a directory, not a webpage. The [manifest](https://raw.githubusercontent.com/Vishingvell/Paperback-SourceFixes/main/versioning.json) is the actual repository index.
+Edit TypeScript files under `src/`, bump the version of any changed extension, and push to `compat-0.8`. Never edit generated JavaScript directly. [Build and deployment workflow](https://github.com/Vishingvell/Paperback-Extensions-0.8/actions/workflows/main.yml).

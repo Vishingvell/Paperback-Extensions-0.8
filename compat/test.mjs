@@ -1,22 +1,19 @@
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import vm from 'node:vm'
 const root = process.argv[2]
 assert(root, 'Pass bundle output directory')
 const manifest = JSON.parse(readFileSync(join(root, 'versioning.json'), 'utf8'))
-const versions = {
-    "MangaDemon": "1.1.3",
-    "MangaFox": "3.0.6",
-    "MangaHasu": "2.0.7",
-    "MangaHere": "3.0.5",
-    "MangaKatana": "3.0.3",
-    "Mangahub": "3.1.4",
-    "McReader": "2.0.12",
-    "ReadAllComics": "1.0.0",
-    "ReadComicsOnline": "2.0.4"
-}
-assert.equal(manifest.sources.length, Object.keys(versions).length)
+const retainedIds = [
+    'MangaDemon', 'MangaFox', 'MangaHasu', 'MangaHere', 'MangaKatana',
+    'Mangahub', 'McReader', 'ReadAllComics', 'ReadComicsOnline'
+]
+assert.deepEqual(manifest.sources.map(source => source.id).sort(), [...retainedIds].sort())
+const compiledIds = readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && existsSync(join(root, entry.name, 'source.js')))
+    .map(entry => entry.name).sort()
+assert.deepEqual(compiledIds, [...retainedIds].sort())
 const html = '<article class="comic-card"><a href="/manga/example/"><img data-src="/cover.png" alt="Example &amp; Test"></a><h3 class="comic-card__title">Example &amp; Test</h3><span class="stat-alltime">42</span></article>'
 const requests = []
 let responder = () => ({ status: 200, data: JSON.stringify({ results_html: html + html, page: 1, num_pages: 2, total_results: 2 }) })
@@ -24,11 +21,14 @@ const App = new Proxy({}, { get: (_, key) => key === 'createRequestManager'
     ? () => ({ schedule: async (request) => { requests.push(request); return responder(request) }, getDefaultUserAgent: async () => 'Test' })
     : key === 'createSourceStateManager' ? () => ({ retrieve: async () => undefined, store: async () => undefined })
     : value => value })
-for (const [id, previous] of Object.entries(versions)) {
+for (const id of retainedIds) {
     const info = manifest.sources.find(x => x.id === id)
     assert(info, 'Missing ' + id)
     assert.notEqual(info.contentRating, 'ADULT')
-    assert.equal(info.version, id === 'McReader' ? '2.0.14' : previous.replace(/\d+$/, p => String(Number(p) + 1)))
+    const source = readFileSync(new URL('../src/' + id + '/' + id + '.ts', import.meta.url), 'utf8')
+    const version = source.match(/version:\s*['"]([^'"]+)['"]/)
+    assert(version, 'Missing TypeScript source version: ' + id)
+    assert.equal(info.version, version[1])
     const path = join(root, id, 'source.js')
     assert(existsSync(path), 'Missing ' + path)
     const context = vm.createContext({ App, console, atob: undefined, Buffer: undefined })

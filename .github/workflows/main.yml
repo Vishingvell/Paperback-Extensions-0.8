@@ -1,44 +1,104 @@
-name: Bundle and Publish Sources
-on: 
+name: Build and publish Paperback 0.8
+
+on:
   push:
-    branches:
-      - '**'
-      - '!main'
+    branches: [compat-0.8]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paperback-08-pages
+  cancel-in-progress: false
+
 jobs:
   build:
-    name: Bundle and Publish Sources
+    if: github.ref == 'refs/heads/compat-0.8' && github.repository_owner == 'Vishingvell'
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [20.x] 
-
+    timeout-minutes: 15
     steps:
-      - name: Checkout Branch
-        uses: actions/checkout@v4.1.2
-
-      - name: Setup Node.js environment
-        uses: actions/setup-node@v4.0.2
+      - uses: actions/checkout@v4
         with:
-          node-version: ${{ matrix.node-version }}
-      
-      - name: Extract branch name
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies and bundle TypeScript
+        run: |
+          npm ci --ignore-scripts
+          mkdir -p bundles
+          npm run bundle -- --folder=0.8
+      - name: Validate and stage the generated collection
         shell: bash
-        run: echo "branch=$(echo ${GITHUB_REF#refs/heads/})" >> $GITHUB_OUTPUT
-        id: extract_branch
+        run: |
+          set -euo pipefail
+          mapfile -t manifests < <(find bundles -name versioning.json -type f)
+          test "${#manifests[@]}" -eq 1
+          bundle="$(dirname "${manifests[0]}")"
+          node compat/test.mjs "$bundle"
+          mkdir -p release/0.8
+          cp -a "$bundle"/. release/0.8/
+          cp compat/index.html release/index.html
+          cp compat/index.html release/0.8/index.html
+          cp README.md LICENSE release/
+          cp LICENSE release/0.8/
+          printf '%s\n' "$GITHUB_SHA" > release/source-revision.txt
+          touch release/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-paperback-site
+          path: release
+          include-hidden-files: true
+          if-no-files-found: error
 
-      - name: Checkout existing bundles
-        uses: actions/checkout@v4.1.2
-        continue-on-error: true
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - name: Check out the deployment branch
+        uses: actions/checkout@v4
         with:
           ref: gh-pages
-          path: bundles
-
-      - run: npm install
-      - run: npm run bundle -- --folder=${{ steps.extract_branch.outputs.branch }}
-
-      - name: Deploy to GitHub Pages
-        uses: JamesIves/github-pages-deploy-action@v4.5.0
+          path: published
+      - uses: actions/download-artifact@v4
         with:
-          branch: gh-pages
-          folder: bundles
+          name: validated-paperback-site
+          path: release
+      - name: Replace inherited deployment with the validated collection
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f release/0.8/versioning.json
+          cd published
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm -r --ignore-unmatch .
+          cp -a ../release/. .
+          git add -f --all
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish validated Paperback 0.8 bundles from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+      - name: Upload the same snapshot for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: release
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the validated site
+        id: deployment
+        uses: actions/deploy-pages@v4

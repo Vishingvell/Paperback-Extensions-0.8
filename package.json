@@ -1,7 +1,7 @@
 {
   "name": "paperback-08-compat",
   "version": "0.0.0",
-  "repositoryName": "Paperback 0.8 Compatibility (Unofficial)",
+  "repositoryName": "Paperback Extensions 0.8",
   "description": "Unofficial, unverified compatibility updates based on the original Netsky extension collection",
   "scripts": {
     "bundle": "npx paperback bundle",
