@@ -7,7 +7,7 @@ assert(root, 'Pass bundle output directory')
 const manifest = JSON.parse(readFileSync(join(root, 'versioning.json'), 'utf8'))
 const retainedIds = [
     'MangaDemon', 'MangaFox', 'MangaHasu', 'MangaHere', 'MangaKatana',
-    'Mangahub', 'McReader', 'ReadAllComics', 'ReadComicsOnline'
+    'Mangahub', 'McReader', 'ReadComicsOnline'
 ]
 assert.deepEqual(manifest.sources.map(source => source.id).sort(), [...retainedIds].sort())
 const compiledIds = readdirSync(root, { withFileTypes: true })
@@ -36,28 +36,13 @@ for (const id of retainedIds) {
     assert.equal(typeof context.Sources?.[id], 'function', id + ' did not initialize')
     assert.equal(typeof context.Sources[id].prototype.getHomePageSections, 'function', id + ' lacks Discover implementation')
     console.log('PASS: ' + id + ' initialization (no Buffer or atob)')
-    if (id === 'ReadAllComics') {
-        const disabled = new context.Sources[id]()
-        const before = requests.length
-        assert.equal(info.version, '1.0.2')
-        assert.equal(info.websiteBaseURL, 'https://github.com/Vishingvell/Paperback-Extensions-0.8#source-status')
-        assert.equal(info.intents & 16, 0, 'Cloudflare browser intent must be disabled')
-        assert(!readFileSync(path, 'utf8').toLowerCase().includes('readallcomics.com'))
-        assert.match(disabled.getMangaShareUrl('example'), /^https:\/\/github\.com\/Vishingvell\/Paperback-Extensions-0\.8#source-status$/)
-        for (const call of [
-            () => disabled.getHomePageSections(() => assert.fail('Unexpected section')),
-            () => disabled.getMangaDetails('example'),
-            () => disabled.getChapters('example'),
-            () => disabled.getChapterDetails('example', '1'),
-            () => disabled.getSearchResults({ title: 'example' }),
-            () => disabled.getViewMoreItems('example', {}),
-            () => disabled.getCloudflareBypassRequestAsync()
-        ]) await assert.rejects(call, /ReadAllComics is unavailable/)
-        assert.equal(requests.length, before)
-        console.log('PASS: ReadAllComics fully isolated; no network requests or former domain links')
-    }
     if (id === 'ReadComicsOnline') {
         const comics = new context.Sources[id]()
+        const session = await comics.getCloudflareBypassRequestAsync()
+        assert.equal(session.url, 'https://readcomicsonline.ru')
+        assert.equal(session.method, 'GET')
+        assert.equal(session.headers, undefined)
+        assert.equal(session.cookies, undefined)
         const card = '<div class="group"><a class="block text-sm font-semibold" href="/comic/example">Example &amp; Test</a><img src="/cover.jpg"></div>'
         const listing = '<div class="comic-list-layout"><div class="grid">' + card + card +
             '<div class="group"><a class="block text-sm font-semibold" href="https://unrelated.test/comic/other">External</a></div></div></div>'
@@ -75,7 +60,7 @@ for (const id of retainedIds) {
         ])
         assert.equal((await comics.getViewMoreItems('popular_comic', { page: 2 })).metadata.page, 3)
         assert(requests.at(-1).url.endsWith('sort=views&page=2'))
-        responder = () => ({ status: 200, data: listing })
+        responder = () => ({ status: 200, data: listing + '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>' })
         assert.equal((await comics.getViewMoreItems('latest_comic', {})).metadata, undefined)
         responder = () => ({ status: 200, data: '<h1 class="text-2xl">Example &amp; Test</h1><img class="w-full rounded-xl" src="/cover.jpg"><p class="mt-5 text-sm">Description</p><div class="overflow-hidden border-ink-600"><a href="/comic/example/issue-2"><span class="text-brand-400">Issue 2</span><span class="text-slate-500">24 Dec 2026</span></a></div>' })
         const details = await comics.getMangaDetails('example')
@@ -96,7 +81,17 @@ for (const id of retainedIds) {
         await assert.rejects(() => comics.getSearchResults({ title: 'example' }), /unexpected response/)
         responder = () => ({ status: 403, data: '' })
         await assert.rejects(() => comics.getViewMoreItems('popular_comic', {}), /HTTP 403/)
-        console.log('PASS: ReadComicsOnline catalogue, pagination, metadata, search and failure handling (synthetic fixtures)')
+        responder = () => ({ status: 200, headers: { 'Cf-Mitigated': 'challenge' }, data: listing })
+        await assert.rejects(() => comics.getViewMoreItems('popular_comic', {}), /access denied/)
+        responder = () => ({ status: 200, data: '<html><title>Just a moment...</title><form id="challenge-form"></form></html>' })
+        const denied = []
+        const before = requests.length
+        await assert.rejects(() => comics.getHomePageSections(section => denied.push(section)), /site is not accepting the app session/)
+        assert.equal(denied.length, 0)
+        assert.equal(requests.length - before, 1, 'Do not request more sections after a challenge')
+        responder = () => ({ status: 200, data: '' })
+        await assert.rejects(() => comics.getViewMoreItems('latest_comic', {}), /unexpected response/)
+        console.log('PASS: ReadComicsOnline native session request, catalogue, pagination, metadata, search and challenge handling (synthetic fixtures)')
     }
     if (id !== 'McReader') continue
     const reader = new context.Sources[id]()

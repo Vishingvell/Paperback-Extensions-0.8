@@ -14,6 +14,7 @@ import {
     MangaProviding,
     SearchResultsProviding,
     HomePageSectionsProviding,
+    CloudflareBypassRequestProviding,
     HomeSectionType
 } from '@paperback/types'
 
@@ -31,41 +32,26 @@ import {
 const RCO_DOMAIN = 'https://readcomicsonline.ru'
 
 export const ReadComicsOnlineInfo: SourceInfo = {
-    version: '2.0.6',
+    version: '2.0.7',
     name: 'ReadComicsOnline',
     icon: 'icon.png',
     author: 'Netsky',
     authorWebsite: 'https://github.com/TheNetsky',
-    description: 'Updated catalogue routes and selectors; live access remains unverified.',
+    description: 'Experimental: updated catalogue and explicit challenge handling; Paperback 0.8 session access remains unverified.',
     contentRating: ContentRating.MATURE,
     websiteBaseURL: RCO_DOMAIN,
     sourceTags: [],
     intents: SourceIntents.MANGA_CHAPTERS | SourceIntents.HOMEPAGE_SECTIONS | SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
 }
 
-export class ReadComicsOnline implements SearchResultsProviding, MangaProviding, ChapterProviding, HomePageSectionsProviding {
+export class ReadComicsOnline implements SearchResultsProviding, MangaProviding, ChapterProviding, HomePageSectionsProviding, CloudflareBypassRequestProviding {
 
+    // Leave HTTP headers and the normal browser session to Paperback's native
+    // request manager. Do not import challenge cookies or override its user agent.
     requestManager = App.createRequestManager({
-        requestsPerSecond: 4,
-        requestTimeout: 15000,
-        interceptor: {
-            interceptRequest: async (request: Request): Promise<Request> => {
-
-                request.headers = {
-                    ...(request.headers ?? {}),
-                    ...{
-                        'referer': `${RCO_DOMAIN}/`,
-                        'user-agent': await this.requestManager.getDefaultUserAgent()
-                    }
-                }
-                return request
-            },
-            interceptResponse: async (response: Response): Promise<Response> => {
-                return response
-            }
-        }
+        requestsPerSecond: 2,
+        requestTimeout: 15000
     })
-
 
     getMangaShareUrl(mangaId: string): string { return `${RCO_DOMAIN}/comic/${mangaId}` }
 
@@ -152,23 +138,28 @@ export class ReadComicsOnline implements SearchResultsProviding, MangaProviding,
     }
 
     private validateResponse(response: Response): string {
-        if (response.status === 403 || response.status === 503) {
-            throw new Error(`ReadComicsOnline is blocked or unavailable (HTTP ${response.status}). The source has not been live-verified.`)
+        const data = typeof response.data === 'string' ? response.data : ''
+        const mitigation = Object.entries(response.headers ?? {})
+            .find(([key]) => key.toLowerCase() === 'cf-mitigated')?.[1]
+        const challengePage = /<title[^>]*>\s*Just a moment\s*(?:\.\.\.|…)\s*<\/title>/i.test(data) ||
+            /(?:id=["']challenge-form["']|window\._cf_chl_opt\s*=)/i.test(data)
+        if (String(mitigation ?? '').toLowerCase() === 'challenge' ||
+            challengePage || response.status === 403 || response.status === 503) {
+            throw new Error('ReadComicsOnline access denied (HTTP ' + response.status +
+                '). Complete the normal Paperback cloud-icon verification. If it repeats, ' +
+                'the site is not accepting the app session; its catalogue cannot be loaded.')
         }
-        if (response.status < 200 || response.status >= 300 || typeof response.data !== 'string') {
+        if (response.status < 200 || response.status >= 300 || !data.trim()) {
             throw new Error('ReadComicsOnline returned an unexpected response (HTTP ' + response.status + ').')
         }
-        return response.data
+        return data
     }
 
+    // Use the documented Paperback 0.8 native session entry point as-is.
     async getCloudflareBypassRequestAsync(): Promise<Request> {
         return App.createRequest({
             url: RCO_DOMAIN,
-            method: 'GET',
-            headers: {
-                'referer': `${RCO_DOMAIN}/`,
-                'user-agent': await this.requestManager.getDefaultUserAgent()
-            }
+            method: 'GET'
         })
     }
 }

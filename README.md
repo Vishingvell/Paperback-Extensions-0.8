@@ -2,7 +2,7 @@
 
 **Unofficial community compatibility update. Not verified or endorsed by Paperback or the upstream maintainer.**
 
-A GitHub fork of the original [Netsky's Extensions 0.8](https://github.com/TheNetsky/netskys-extensions/tree/0.8). Original source authorship, author links, source IDs, upstream LICENSE and package license notices are retained. Thanks to a community extension developer for advising us to fix and compile the TypeScript source instead of editing generated JavaScript. No ownership of the original collection is claimed.
+A GitHub fork of the original [Netsky's Extensions 0.8](https://github.com/TheNetsky/netskys-extensions/tree/0.8). Original source authorship, author links, retained source IDs, upstream LICENSE and package license notices are retained. Thanks to a community extension developer for advising us to fix and compile the TypeScript source instead of editing generated JavaScript. No ownership of the original collection is claimed.
 
 ## Install
 
@@ -14,7 +14,7 @@ Open the page on an iPhone or iPad with Paperback 0.8, then tap **Add to Paperba
 
 [Repository manifest](https://vishingvell.github.io/Paperback-Extensions-0.8/0.8/versioning.json)
 
-Existing installations using the [previous distribution repository](https://github.com/Vishingvell/Paperback-SourceFixes) retain their old installation URL as a legacy snapshot. Except for urgent safety isolation of ReadAllComics, new builds are published only by this fork; switch to its Pages URL to receive future updates.
+Existing installations using the [previous distribution repository](https://github.com/Vishingvell/Paperback-SourceFixes) retain their old installation URL as a legacy snapshot. The legacy snapshot has received a one-off safety cleanup; new development is published by this fork; switch to its Pages URL to receive future updates.
 
 ## Available sources
 
@@ -25,22 +25,22 @@ Existing installations using the [previous distribution repository](https://gith
 - MangaKatana
 - Mangahub
 - McReader
-- ReadAllComics — unavailable (disabled; source ID retained)
-- ReadComicsOnline — selector update; live access unverified
+- ReadComicsOnline — experimental; app session access unverified
 
-Only these nine sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork. Unmaintained branch refs were removed from this fork; the original branches remain available in the upstream repository.
+Only these eight sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork. Unmaintained branch refs were removed from this fork; the original branches remain available in the upstream repository.
 
 ## Source status
 
-- **ReadAllComics 1.0.2:** the former domain now displays an unrelated Ukrainian mobile-alert app. The extension no longer contacts or opens it, including through the Cloudflare button. Its original source ID is retained so existing library entries are not deleted. See the [independent site scan](https://scanner.pcrisk.com/scan-results/readallcomics.com). Do not install the unrelated app.
-- **ReadComicsOnline 2.0.6:** Discover and pagination use the updated catalogue paths and markup documented in [this community selector fix](https://github.com/keiyoushi/extensions-source/pull/16801), independently adapted for Paperback. The old Hot Comics row is omitted because no distinct, verified replacement endpoint is known. Details and chapter markup have also been updated. Synthetic fixtures pass; direct HTTP checks returned 403 from Cloudflare on 24 December 2026, so live functionality and iOS behavior remain unverified.
+- A defunct source was removed from the current source tree, generated distribution and manifest. Existing installations must uninstall that extension manually; historical upstream commits are preserved.
+- **ReadComicsOnline 2.0.7:** uses the documented native Paperback 0.8 session request and request-manager defaults, without overriding the user agent or importing session credentials. Rejects challenge responses, including challenge pages with HTTP 200, rather than interpreting them as a catalogue. Discover uses the updated catalogue paths and markup documented in [this community selector fix](https://github.com/keiyoushi/extensions-source/pull/16801), independently adapted for Paperback. The site was visible in an iPhone webview, but Paperback's requests still failed after verification; direct HTTP checks returned 403. Automated tests use synthetic fixtures. The app session and live reading functionality remain unverified.
+- **MangaHasu and Mangahub:** connectivity is unverified; retained pending confirmation that the original extensions are no longer usable.
 
 ## Updates
 
 - Pin compatible Cheerio and its HTML parser dependencies to resolve missing Base64 globals in Paperback 0.8.
 - McReader 2.0.14 updates catalogue, Discover sections, pagination, search and genre parsing.
-- Rebuild the nine-source collection using the Paperback 0.8.7 toolchain without editing generated JavaScript.
-- Test all compiled bundles for initialization and the Discover method without Node Buffer or browser atob; test McReader and ReadComicsOnline with synthetic fixtures, and verify ReadAllComics performs no network requests.
+- Rebuild the eight-source collection using the Paperback 0.8.7 toolchain without editing generated JavaScript.
+- Test all compiled bundles for initialization and the Discover method without Node Buffer or browser atob; test McReader and ReadComicsOnline with synthetic fixtures, and require exactly the eight retained sources in the manifest and generated distribution.
 
 The other six sources receive a shared build compatibility update only. Live site availability, chapters, and behavior on an actual iPhone are not confirmed. The legacy npm audit previously identified vulnerabilities in the full build dependency tree, including one critical finding; applicability to generated bundles has not been assessed. This is not a security-reviewed release.
 
