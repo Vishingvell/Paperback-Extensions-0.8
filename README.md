@@ -52,4 +52,4 @@ npm run bundle -- --folder=0.8
 node compat/test.mjs bundles/0.8
 ```
 
-Edit TypeScript files under `src/`, bump the version of any changed extension, and push to `compat-0.8`. Never edit generated JavaScript directly. [Build and deployment workflow](https://github.com/Vishingvell/Paperback-Extensions-0.8/actions/workflows/main.yml).
+Edit TypeScript files under `src/`, bump the version of any changed extension, and push to `compat-0.8`. Never edit generated JavaScript directly. If a build is not automatically queued, open Actions and choose Run workflow on the compatibility branch. [Build and deployment workflow](https://github.com/Vishingvell/Paperback-Extensions-0.8/actions/workflows/main.yml).
