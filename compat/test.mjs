@@ -6,7 +6,7 @@ const root = process.argv[2]
 assert(root, 'Pass bundle output directory')
 const manifest = JSON.parse(readFileSync(join(root, 'versioning.json'), 'utf8'))
 const retainedIds = [
-    'MangaDemon', 'MangaFox', 'MangaHasu', 'MangaHere', 'MangaKatana',
+    'MangaDemon', 'MangaFox', 'MangaHere', 'MangaKatana',
     'Mangahub', 'McReader', 'ReadComicsOnline'
 ]
 assert.deepEqual(manifest.sources.map(source => source.id).sort(), [...retainedIds].sort())

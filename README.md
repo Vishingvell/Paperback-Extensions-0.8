@@ -20,29 +20,28 @@ Existing installations using the [previous distribution repository](https://gith
 
 - MangaDemon
 - MangaFox
-- MangaHasu
 - MangaHere
 - MangaKatana
 - Mangahub
 - McReader
 - ReadComicsOnline — experimental; app session access unverified
 
-Only these eight sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork. Unmaintained branch refs were removed from this fork; the original branches remain available in the upstream repository.
+Only these seven sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork. Unmaintained branch refs were removed from this fork; the original branches remain available in the upstream repository.
 
 ## Source status
 
-- A defunct source was removed from the current source tree, generated distribution and manifest. Existing installations must uninstall that extension manually; historical upstream commits are preserved.
+- Two defunct sources were removed from the current source tree, generated distribution and manifest. Existing installations must uninstall those extensions manually; historical upstream commits are preserved.
 - **ReadComicsOnline 2.0.7:** uses the documented native Paperback 0.8 session request and request-manager defaults, without overriding the user agent or importing session credentials. Rejects challenge responses, including challenge pages with HTTP 200, rather than interpreting them as a catalogue. Discover uses the updated catalogue paths and markup documented in [this community selector fix](https://github.com/keiyoushi/extensions-source/pull/16801), independently adapted for Paperback. The site was visible in an iPhone webview, but Paperback's requests still failed after verification; direct HTTP checks returned 403. Automated tests use synthetic fixtures. The app session and live reading functionality remain unverified.
-- **MangaHasu and Mangahub:** connectivity is unverified; retained pending confirmation that the original extensions are no longer usable.
+- **Mangahub:** live connectivity remains unverified; retained based on user feedback.
 
 ## Updates
 
 - Pin compatible Cheerio and its HTML parser dependencies to resolve missing Base64 globals in Paperback 0.8.
 - McReader 2.0.14 updates catalogue, Discover sections, pagination, search and genre parsing.
-- Rebuild the eight-source collection using the Paperback 0.8.7 toolchain without editing generated JavaScript.
-- Test all compiled bundles for initialization and the Discover method without Node Buffer or browser atob; test McReader and ReadComicsOnline with synthetic fixtures, and require exactly the eight retained sources in the manifest and generated distribution.
+- Rebuild the seven-source collection using the Paperback 0.8.7 toolchain without editing generated JavaScript.
+- Test all compiled bundles for initialization and the Discover method without Node Buffer or browser atob; test McReader and ReadComicsOnline with synthetic fixtures, and require exactly the seven retained sources in the manifest and generated distribution.
 
-The other six sources receive a shared build compatibility update only. Live site availability, chapters, and behavior on an actual iPhone are not confirmed. The legacy npm audit previously identified vulnerabilities in the full build dependency tree, including one critical finding; applicability to generated bundles has not been assessed. This is not a security-reviewed release.
+The other five sources receive a shared build compatibility update only. Live site availability, chapters, and behavior on an actual iPhone are not confirmed. The legacy npm audit previously identified vulnerabilities in the full build dependency tree, including one critical finding; applicability to generated bundles has not been assessed. This is not a security-reviewed release.
 
 ## Development and deployment
 
