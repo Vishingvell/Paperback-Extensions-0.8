@@ -14,7 +14,7 @@ Open the page on an iPhone or iPad with Paperback 0.8, then tap **Add to Paperba
 
 [Repository manifest](https://vishingvell.github.io/Paperback-Extensions-0.8/0.8/versioning.json)
 
-Existing installations using the [previous distribution repository](https://github.com/Vishingvell/Paperback-SourceFixes) retain their old installation URL during migration. New users should install from this fork's Pages site.
+Existing installations using the [previous distribution repository](https://github.com/Vishingvell/Paperback-SourceFixes) retain their old installation URL as a legacy snapshot. New builds are published only by this fork; switch to its Pages URL to receive future updates.
 
 ## Available sources
 
@@ -28,7 +28,7 @@ Existing installations using the [previous distribution repository](https://gith
 - ReadAllComics
 - ReadComicsOnline
 
-Only these nine sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork.
+Only these nine sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork. Unmaintained branch refs were removed from this fork; the original branches remain available in the upstream repository.
 
 ## Updates
 
@@ -52,4 +52,4 @@ npm run bundle -- --folder=0.8
 node compat/test.mjs bundles/0.8
 ```
 
-Edit TypeScript files under `src/`, bump the version of any changed extension, and push to `compat-0.8`. Never edit generated JavaScript directly. [Build and deployment workflow](https://github.com/Vishingvell/Paperback-Extensions-0.8/actions/workflows/main.yml).
+Edit TypeScript files under `src/`, bump the version of any changed extension, and push to `compat-0.8`. Never edit generated JavaScript directly. If a build is not automatically queued, open Actions and choose Run workflow on the compatibility branch. [Build and deployment workflow](https://github.com/Vishingvell/Paperback-Extensions-0.8/actions/workflows/main.yml).
