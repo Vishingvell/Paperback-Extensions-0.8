@@ -14,7 +14,7 @@ Open the page on an iPhone or iPad with Paperback 0.8, then tap **Add to Paperba
 
 [Repository manifest](https://vishingvell.github.io/Paperback-Extensions-0.8/0.8/versioning.json)
 
-Existing installations using the [previous distribution repository](https://github.com/Vishingvell/Paperback-SourceFixes) retain their old installation URL during migration. New users should install from this fork's Pages site.
+Existing installations using the [previous distribution repository](https://github.com/Vishingvell/Paperback-SourceFixes) retain their old installation URL as a legacy snapshot. New builds are published only by this fork; switch to its Pages URL to receive future updates.
 
 ## Available sources
 
@@ -28,7 +28,7 @@ Existing installations using the [previous distribution repository](https://gith
 - ReadAllComics
 - ReadComicsOnline
 
-Only these nine sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork.
+Only these nine sources are built and published. Sources rated ADULT upstream are excluded. Original upstream Git history is preserved by the fork. Unmaintained branch refs were removed from this fork; the original branches remain available in the upstream repository.
 
 ## Updates
 
