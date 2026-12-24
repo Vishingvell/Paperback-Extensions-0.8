@@ -71,7 +71,7 @@ function bytesToUtf8(bytes: Uint8Array): string {
 
 
 export const MangahubInfo: SourceInfo = {
-    version: '3.1.4',
+    version: '3.1.5',
     name: 'Mangahub',
     icon: 'icon.png',
     author: 'Netsky',

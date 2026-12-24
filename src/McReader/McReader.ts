@@ -15,18 +15,16 @@ import {
     MangaProviding,
     SearchResultsProviding,
     HomePageSectionsProviding,
-    Tag
+    HomeSectionType
 } from '@paperback/types'
 
 import * as cheerio from 'cheerio'
 
 import {
     parseChapterDetails,
-    isLastPage,
     parseChapters,
-    parseHomeSections,
+    parseCatalogueCards,
     parseMangaDetails,
-    parseViewMore,
     parseSearch,
     parseTags
 } from './McReaderParser'
@@ -34,12 +32,12 @@ import {
 const MCR_DOMAIN = 'https://www.mgeko.cc'
 
 export const McReaderInfo: SourceInfo = {
-    version: '2.0.12',
+    version: '2.0.14',
     name: 'McReader',
     icon: 'icon.png',
     author: 'Netsky',
     authorWebsite: 'https://github.com/TheNetsky',
-    description: 'Extension that pulls manga from mcreader.net (Manga-Raw.club)',
+    description: 'Unofficial, unverified compatibility update for McReader (Paperback 0.8)',
     contentRating: ContentRating.MATURE,
     websiteBaseURL: MCR_DOMAIN,
     sourceTags: [],
@@ -106,93 +104,83 @@ export class McReader implements SearchResultsProviding, MangaProviding, Chapter
         return parseChapterDetails($, mangaId, chapterId)
     }
 
-    async getHomePageSections(sectionCallback: (section: HomeSection) => void): Promise<void> {
-        const request = App.createRequest({
-            url: `${MCR_DOMAIN}/jumbo/manga`,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
+    private async requestText(url: string): Promise<string> {
+        const response = await this.requestManager.schedule(App.createRequest({ url, method: 'GET' }), 1)
         this.CloudFlareError(response.status)
-        const $ = cheerio.load(response.data as string)
-        parseHomeSections($, sectionCallback)
+        if (response.status < 200 || response.status >= 300) {
+            throw new Error('McReader catalogue request failed (HTTP ' + response.status + ')')
+        }
+        return response.data as string
+    }
+
+    private async getCatalogue(sort: string, page: number, genres: string[] = []): Promise<PagedResults> {
+        const url = MCR_DOMAIN + '/browse-comics/data/?page=' + page +
+            '&sort=' + encodeURIComponent(sort) + '&safe_mode=1' +
+            (genres.length ? '&include_genres=' + encodeURIComponent(genres.join(',')) : '')
+        const data = await this.requestText(url)
+        let json: { results_html: string, page: number, num_pages: number, total_results?: number }
+        try {
+            json = JSON.parse(data)
+        } catch {
+            throw new Error('McReader returned an invalid catalogue response.')
+        }
+        if (!json || typeof json.results_html !== 'string' ||
+            !Number.isFinite(Number(json.page)) || !Number.isFinite(Number(json.num_pages))) {
+            throw new Error('McReader returned an unexpected catalogue format.')
+        }
+        const results = parseCatalogueCards(cheerio.load(json.results_html), MCR_DOMAIN, sort)
+        if (!results.length && Number(json.total_results) > 0) {
+            throw new Error('McReader returned catalogue entries that could not be parsed.')
+        }
+        return App.createPagedResults({
+            results,
+            metadata: Number(json.page) < Number(json.num_pages) && results.length
+                ? { page: Number(json.page) + 1 } : undefined
+        })
+    }
+
+    async getHomePageSections(sectionCallback: (section: HomeSection) => void): Promise<void> {
+        const sections = [
+            { id: 'most_viewed', title: 'Most Viewed', sort: 'popular_all_time', type: HomeSectionType.singleRowLarge },
+            { id: 'new', title: 'New', sort: 'recently_added', type: HomeSectionType.singleRowNormal },
+            { id: 'updated', title: 'Latest Updated', sort: 'latest', type: HomeSectionType.singleRowNormal }
+        ]
+        for (const item of sections) {
+            const page = await this.getCatalogue(item.sort, 1)
+            if (!page.results.length) throw new Error('McReader returned no catalogue entries for ' + item.title)
+            const section = App.createHomeSection({
+                id: item.id, title: item.title, type: item.type, containsMoreItems: Boolean(page.metadata)
+            })
+            section.items = page.results
+            sectionCallback(section)
+        }
     }
 
     async getViewMoreItems(homepageSectionId: string, metadata: any): Promise<PagedResults> {
-        if (metadata?.completed) return metadata
-
-        const page: number = metadata?.page ?? 1
-        let param = ''
-
-        switch (homepageSectionId) {
-            case 'most_viewed':
-                param = `browse-comics/?results=${page}&filter=Views`
-                break
-            case 'updated':
-                param = `browse-comics/?results=${page}&filter=Updated`
-                break
-            case 'new':
-                param = `browse-comics/?results=${page}&filter=New`
-                break
-            default:
-                throw new Error('Requested to getViewMoreItems for a section ID which doesn\'t exist')
-        }
-        const request = App.createRequest({
-            url: `${MCR_DOMAIN}/${param}`,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
-        this.CloudFlareError(response.status)
-        const $ = cheerio.load(response.data as string)
-        const manga = parseViewMore($)
-
-        metadata = !isLastPage($) ? { page: page + 1 } : undefined
-        return App.createPagedResults({
-            results: manga,
-            metadata
-        })
+        if (metadata?.completed) return App.createPagedResults({ results: [], metadata: undefined })
+        const sorts: Record<string, string> = { most_viewed: 'popular_all_time', new: 'recently_added', updated: 'latest' }
+        const sort = sorts[homepageSectionId]
+        if (!sort) throw new Error('Unknown McReader section: ' + homepageSectionId)
+        return this.getCatalogue(sort, metadata?.page ?? 1)
     }
 
     async getSearchTags(): Promise<TagSection[]> {
-        const request = App.createRequest({
-            url: `${MCR_DOMAIN}/browse-comics`,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
-        const $ = cheerio.load(response.data as string)
-        return parseTags($)
+        const html = await this.requestText(MCR_DOMAIN + '/browse-comics/')
+        return parseTags(cheerio.load(html))
     }
 
     async getSearchResults(query: SearchRequest, metadata: any): Promise<PagedResults> {
-        const page: number = metadata?.page ?? 1
-        let request
-
-        // Regular search
-        if (query.title) {
-            request = App.createRequest({
-                url: `${MCR_DOMAIN}/search/?search=${encodeURI(query.title ?? '')}`,
-                method: 'GET'
-            })
-
-            // Tag Search
-        } else {
-            request = App.createRequest({
-                url: `${MCR_DOMAIN}/browse-comics?genre=${query?.includedTags?.map((x: Tag) => x.id)[0]}&results=${page}`,
-                method: 'GET'
-            })
+        if (metadata?.completed) return App.createPagedResults({ results: [], metadata: undefined })
+        const title = (query.title ?? '').trim()
+        if (!title) {
+            const genres = (query.includedTags ?? []).map(tag => tag.id)
+            return this.getCatalogue('rating', metadata?.page ?? 1, genres)
         }
-
-        const response = await this.requestManager.schedule(request, 1)
-        const $ = cheerio.load(response.data as string)
-        const manga = parseSearch($)
-
-        metadata = !isLastPage($) ? { page: page + 1 } : undefined
-        return App.createPagedResults({
-            results: manga,
-            metadata
-        })
+        const html = await this.requestText(MCR_DOMAIN + '/autocomplete/?term=' + encodeURIComponent(title))
+        const $ = cheerio.load(html)
+        const cards = parseCatalogueCards($, MCR_DOMAIN)
+        const results = cards.length ? cards : parseSearch($, MCR_DOMAIN)
+        return App.createPagedResults({ results, metadata: undefined })
     }
 
     CloudFlareError(status: number): void {
