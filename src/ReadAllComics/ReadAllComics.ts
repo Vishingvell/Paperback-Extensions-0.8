@@ -1,181 +1,33 @@
 import {
-    SourceManga,
-    Chapter,
-    ChapterDetails,
-    HomeSection,
-    SearchRequest,
-    PagedResults,
-    SourceInfo,
-    ContentRating,
-    Request,
-    Response,
-    SourceIntents,
-    ChapterProviding,
-    MangaProviding,
-    SearchResultsProviding,
-    HomePageSectionsProviding
+    SourceManga, Chapter, ChapterDetails, HomeSection, SearchRequest, PagedResults,
+    SourceInfo, ContentRating, SourceIntents, Request, SearchResultsProviding,
+    MangaProviding, ChapterProviding, HomePageSectionsProviding
 } from '@paperback/types'
 
-import * as cheerio from 'cheerio'
-
-import {
-    parseChapterDetails,
-    isLastPage,
-    parseChapters,
-    parseHomeSections,
-    parseMangaDetails,
-    parseViewMore,
-    parseSearchResults
-} from './ReadAllComicsParser'
-
-const RC_DOMAIN = 'https://readallcomics.com'
+// The former domain now serves unrelated content. Keep the source ID and
+// upstream author intact, but never request or open that domain.
+const STATUS_URL = 'https://github.com/Vishingvell/Paperback-Extensions-0.8#source-status'
+const UNAVAILABLE = 'ReadAllComics is unavailable: the former website now displays unrelated content. Do not download anything from that page.'
 
 export const ReadAllComicsInfo: SourceInfo = {
-    version: '1.0.1',
+    version: '1.0.2',
     name: 'ReadAllComics',
     icon: 'icon.png',
     author: 'Netsky',
     authorWebsite: 'https://github.com/TheNetsky',
-    description: 'Extension that pulls manga from readallcomics.com',
+    description: 'Unavailable — original website displays unrelated content. Network access disabled for safety.',
     contentRating: ContentRating.EVERYONE,
-    websiteBaseURL: RC_DOMAIN,
-    intents: SourceIntents.MANGA_CHAPTERS | SourceIntents.HOMEPAGE_SECTIONS | SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
+    websiteBaseURL: STATUS_URL,
+    intents: SourceIntents.MANGA_CHAPTERS | SourceIntents.HOMEPAGE_SECTIONS
 }
 
 export class ReadAllComics implements SearchResultsProviding, MangaProviding, ChapterProviding, HomePageSectionsProviding {
-
-    requestManager = App.createRequestManager({
-        requestsPerSecond: 4,
-        requestTimeout: 15000,
-        interceptor: {
-            interceptRequest: async (request: Request): Promise<Request> => {
-                request.headers = {
-                    ...(request.headers ?? {}),
-                    ...{
-                        'referer': `${RC_DOMAIN}/`,
-                        'user-agent': await this.requestManager.getDefaultUserAgent()
-                    }
-                }
-                request.url = request.url.replace(/^http:/, 'https:')
-                return request
-            },
-            interceptResponse: async (response: Response): Promise<Response> => {
-                return response
-            }
-        }
-    });
-
-    getMangaShareUrl(mangaId: string): string { return `${RC_DOMAIN}/category/${mangaId}` }
-
-    async getMangaDetails(mangaId: string): Promise<SourceManga> {
-        const request = App.createRequest({
-            url: `${RC_DOMAIN}/category/${mangaId}`,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
-        this.CloudFlareError(response.status)
-        const $ = cheerio.load(response.data as string)
-        return parseMangaDetails($, mangaId)
-    }
-
-    async getChapters(mangaId: string): Promise<Chapter[]> {
-        const request = App.createRequest({
-            url: `${RC_DOMAIN}/category/${mangaId}`,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
-        this.CloudFlareError(response.status)
-        const $ = cheerio.load(response.data as string)
-        return parseChapters($, mangaId)
-    }
-
-    async getChapterDetails(mangaId: string, chapterId: string): Promise<ChapterDetails> {
-        const request = App.createRequest({
-            url: `${RC_DOMAIN}/${chapterId}`,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
-        this.CloudFlareError(response.status)
-        const $ = cheerio.load(response.data as string)
-        return parseChapterDetails($, mangaId, chapterId)
-    }
-
-    async getHomePageSections(sectionCallback: (section: HomeSection) => void): Promise<void> {
-        const request = App.createRequest({
-            url: RC_DOMAIN,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
-        this.CloudFlareError(response.status)
-        const $ = cheerio.load(response.data as string)
-        parseHomeSections($, sectionCallback)
-    }
-
-    async getViewMoreItems(homepageSectionId: string, metadata: any): Promise<PagedResults> {
-        if (metadata?.completed) return metadata
-
-        const page: number = metadata?.page ?? 1
-        let param = ''
-
-        switch (homepageSectionId) {
-            case 'new_updated':
-                param = `/page/${page}`
-                break
-            default:
-                throw new Error('Requested to getViewMoreItems for a section ID which doesn\'t exist')
-        }
-
-        const request = App.createRequest({
-            url: `${RC_DOMAIN}/${param}`,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
-        this.CloudFlareError(response.status)
-        const $ = cheerio.load(response.data as string)
-        const comics = parseViewMore($)
-
-        metadata = !isLastPage($) ? { page: page + 1 } : undefined
-        return App.createPagedResults({
-            results: comics,
-            metadata
-        })
-    }
-
-    async getSearchResults(query: SearchRequest, metadata: any): Promise<PagedResults> {
-        const request = App.createRequest({
-            url: `${RC_DOMAIN}/?story=${encodeURI(query.title ?? '')}&s=&type=comic`,
-            method: 'GET'
-        })
-
-        const response = await this.requestManager.schedule(request, 1)
-        const $ = cheerio.load(response.data as string)
-        const manga = parseSearchResults($)
-
-        return App.createPagedResults({
-            results: manga,
-            metadata
-        })
-    }
-
-    CloudFlareError(status: number): void {
-        if (status == 503 || status == 403) {
-            throw new Error(`CLOUDFLARE BYPASS ERROR:\nPlease go to the homepage of <${ReadAllComics.name}> and press the cloud icon.`)
-        }
-    }
-
-    async getCloudflareBypassRequestAsync(): Promise<Request> {
-        return App.createRequest({
-            url: RC_DOMAIN,
-            method: 'GET',
-            headers: {
-                'referer': `${RC_DOMAIN}/`,
-                'user-agent': await this.requestManager.getDefaultUserAgent()
-            }
-        })
-    }
+    getMangaShareUrl(_mangaId: string): string { return STATUS_URL }
+    async getMangaDetails(_mangaId: string): Promise<SourceManga> { throw new Error(UNAVAILABLE) }
+    async getChapters(_mangaId: string): Promise<Chapter[]> { throw new Error(UNAVAILABLE) }
+    async getChapterDetails(_mangaId: string, _chapterId: string): Promise<ChapterDetails> { throw new Error(UNAVAILABLE) }
+    async getHomePageSections(_sectionCallback: (section: HomeSection) => void): Promise<void> { throw new Error(UNAVAILABLE) }
+    async getViewMoreItems(_sectionId: string, _metadata: any): Promise<PagedResults> { throw new Error(UNAVAILABLE) }
+    async getSearchResults(_query: SearchRequest): Promise<PagedResults> { throw new Error(UNAVAILABLE) }
+    async getCloudflareBypassRequestAsync(): Promise<Request> { throw new Error(UNAVAILABLE) }
 }

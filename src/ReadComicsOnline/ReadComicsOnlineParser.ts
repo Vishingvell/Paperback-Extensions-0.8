@@ -2,11 +2,9 @@ import {
     Chapter,
     ChapterDetails,
     Tag,
-    HomeSection,
     SourceManga,
     PartialSourceManga,
-    TagSection,
-    HomeSectionType
+    TagSection
 } from '@paperback/types'
 
 import { decode as decodeHTMLEntity } from 'html-entities'
@@ -15,16 +13,18 @@ import { CheerioAPI } from 'cheerio'
 export const parseMangaDetails = ($: CheerioAPI, mangaId: string): SourceManga => {
     const titles: string[] = []
 
-    titles.push(decodeHTMLEntity($('h2.listmanga-header').first().text().trim()))
+    const title = $('h1.text-2xl').first().text().trim() || $('h2.listmanga-header').first().text().trim()
+    if (!title) throw new Error('ReadComicsOnline details are unavailable or have changed.')
+    titles.push(decodeHTMLEntity(title))
 
-    let image: string = $('img', 'div.boxed').attr('src') ?? ''
-    if (image.startsWith('/')) image = 'https:' + image
+    const cover = $('img.w-full.rounded-xl, div.boxed img').first()
+    const image = imageUrl(cover.attr('data-src') || cover.attr('src'))
 
-    const author: string = $('dd', $('dt:contains(Type)').parent()).text().trim() ?? ''
-    const description: string = decodeHTMLEntity($('p', 'div.manga.well').text().trim() ?? '')
+    const author = $('div:has(> span:contains(Author:)) > a').first().text().trim() || $('dd', $('dt:contains(Type)').parent()).text().trim()
+    const description = decodeHTMLEntity($('p.mt-5.text-sm').first().text().trim() || $('div.manga.well p').text().trim())
 
     const arrayTags: Tag[] = []
-    for (const tag of $('a', 'dd.tag-links').toArray()) {
+    for (const tag of $('dd.tag-links a, dl div:contains(Genres:) a').toArray()) {
         const label: string = $(tag).text().trim()
         const id: string = $(tag).attr('href')?.split('/').pop() ?? ''
 
@@ -33,7 +33,7 @@ export const parseMangaDetails = ($: CheerioAPI, mangaId: string): SourceManga =
     }
     const tagSections: TagSection[] = [App.createTagSection({ id: '0', label: 'genres', tags: arrayTags.map(x => App.createTag(x)) })]
 
-    const rawStatus: string = $('span.label').text().trim() ?? ''
+    const rawStatus = $('div.flex.flex-wrap.gap-2 span.rounded-full, span.label').text().trim()
     let status = 'Ongoing'
     if (rawStatus.toUpperCase().includes('COMPLETED')) status = 'Completed'
 
@@ -55,29 +55,29 @@ export const parseChapters = ($: CheerioAPI, mangaId: string): Chapter[] => {
     const chapters: Chapter[] = []
     let sortingIndex = 0
 
-    for (const chapter of $('li', 'ul.chapters').toArray()) {
-        const title: string = $('h5.chapter-title-rtl', chapter).text().trim() ?? ''
-        const chapterId: string = $('a', chapter).attr('href')?.split('/').pop()?.split('?').shift() ?? ''
+    const candidates = $('.overflow-hidden.border-ink-600 > a[href], ul.chapters li a[href]').toArray()
+    const seen = new Set<string>()
+    for (const anchor of candidates) {
+        const href = ($(anchor).attr('href') ?? '').replace(/^https:\/\/readcomicsonline\.ru(?=\/)/i, '')
+        const match = href.match(/^\/?comic\/([^/?#]+)\/([^/?#]+)\/?(?:[?#].*)?$/)
+        if (!match || match[1] !== mangaId || !/^[a-z0-9_.-]+$/i.test(match[2]) || seen.has(match[2])) continue
+        const chapterId = match[2]
+        const title = $('.text-brand-400, h5.chapter-title-rtl', anchor).first().text().trim() ||
+            $(anchor).text().trim()
+        if (!title) continue
 
-        if (!chapterId) continue
-
-        const chapNum = Number(chapterId) // We're manually setting the chapters regarless, however usually the ID equals the chapter number.
-
-        const date: Date = new Date($('div.date-chapter-title-rtl', chapter).last().text().trim())
-
-        if (!chapterId || !title) continue
-
+        const parsed = Number(chapterId)
+        const chapterNumber = title.match(/(?:chapter|issue|#)\s*([0-9]+(?:\.[0-9]+)?)/i)?.[1]
+        const chapNum = Number.isFinite(parsed) ? parsed : Number(chapterNumber ?? '0')
+        const dateText = $('.text-slate-500', anchor).first().text().trim() ||
+            $(anchor).closest('li').find('div.date-chapter-title-rtl').last().text().trim()
+        const date = new Date(dateText)
+        seen.add(chapterId)
         chapters.push({
-            id: chapterId,
-            name: decodeHTMLEntity(title),
-            langCode: '🇬🇧',
-            chapNum: isNaN(chapNum) ? 0 : chapNum,
-            time: date,
-            sortingIndex,
-            volume: 0,
-            group: ''
+            id: chapterId, name: decodeHTMLEntity(title), langCode: '🇬🇧',
+            chapNum, time: Number.isNaN(date.getTime()) ? new Date(0) : date,
+            sortingIndex: sortingIndex--, volume: 0, group: ''
         })
-        sortingIndex--
     }
 
     if (chapters.length == 0) {
@@ -93,12 +93,12 @@ export const parseChapters = ($: CheerioAPI, mangaId: string): Chapter[] => {
 export const parseChapterDetails = ($: CheerioAPI, mangaId: string, chapterId: string): ChapterDetails => {
     const pages: string[] = []
 
-    for (const images of $('img', 'div#all').toArray()) {
-        let image: any = $(images).attr('data-src')?.trim()
-        if (image.startsWith('/')) image = 'https:' + image
-        pages.push(image)
+    for (const images of $('#reader-all img, div#all img').toArray()) {
+        const image = imageUrl($(images).attr('data-src') || $(images).attr('src'))
+        if (image) pages.push(image)
     }
 
+    if (!pages.length) throw new Error('ReadComicsOnline reader is unavailable or has changed.')
     const chapterDetails = App.createChapterDetails({
         id: chapterId,
         mangaId: mangaId,
@@ -107,121 +107,55 @@ export const parseChapterDetails = ($: CheerioAPI, mangaId: string, chapterId: s
     return chapterDetails
 }
 
-export const parseHomeSections = ($: CheerioAPI, sectionCallback: (section: HomeSection) => void): void => {
-    const hotSection = App.createHomeSection({
-        id: 'hot_comic', title: 'Hot Comics', containsMoreItems: false,
-        type: HomeSectionType.singleRowNormal
-    })
+// Public selector-change report: https://github.com/keiyoushi/extensions-source/pull/16801
+// Only keep catalogue links belonging to the configured comics origin.
+const domain = 'https://readcomicsonline.ru'
 
-    const latestSection = App.createHomeSection({
-        id: 'latest_comic', title: 'Latest Comics', containsMoreItems: true,
-        type: HomeSectionType.singleRowNormal
-    })
-
-    const popularSection = App.createHomeSection({
-        id: 'popular_comic', title: 'Most Popular Comics', containsMoreItems: true,
-        type: HomeSectionType.singleRowNormal
-    })
-
-    // Hot
-    const hotSection_Array: PartialSourceManga[] = []
-    for (const comic of $('li.schedule-item', 'div.carousel').toArray()) {
-        let image: string = $('div.schedule-avatar > a > img', comic).first().attr('src') ?? ''
-        if (image.startsWith('/')) image = 'https:' + image
-
-        const title: string = $('div.schedule-name', comic).first().text().trim() ?? ''
-        const id: string = $('div.schedule-name > a', comic).attr('href')?.split('/').pop() ?? ''
-        const subtitle: string = $('div.schedule-date', comic).first().text().trim() ?? ''
-
-        if (!id || !title) continue
-        hotSection_Array.push(App.createPartialSourceManga({
-            mangaId: id,
-            image: image,
-            title: decodeHTMLEntity(title),
-            subtitle: subtitle
-        }))
-    }
-
-    hotSection.items = hotSection_Array
-    sectionCallback(hotSection)
-
-    // Latest
-    const latestSection_Array: PartialSourceManga[] = []
-    for (const comic of $('div.media', 'div.list-container > div.row').toArray()) {
-        let image: string = $('div.media-left > a > img', comic).first().attr('src') ?? ''
-        if (image.startsWith('/')) image = 'https:' + image
-
-        const title: string = $('h5.media-heading > a > strong', comic).first().text().trim() ?? ''
-        const id: string = $('h5.media-heading > a', comic).attr('href')?.split('/').pop() ?? ''
-        const subtitle: string = $('div.media-body > div > a', comic).first().text().trim() ?? ''
-
-        if (!id || !title) continue
-        latestSection_Array.push(App.createPartialSourceManga({
-            mangaId: id,
-            image: image,
-            title: decodeHTMLEntity(title),
-            subtitle: subtitle
-        }))
-    }
-
-    latestSection.items = latestSection_Array
-    sectionCallback(latestSection)
-
-    // Popular
-    const popularSection_Array: PartialSourceManga[] = []
-    for (const comic of $('div.media', 'div.widget-container > div.panel').toArray()) {
-        let image: string = $('div.media-left > a > img', comic).first().attr('src') ?? ''
-        if (image.startsWith('/')) image = 'https:' + image
-
-        const title: string = $('h5.media-heading > a > strong', comic).first().text().trim() ?? ''
-        const id: string = $('h5.media-heading > a', comic).attr('href')?.split('/').pop() ?? ''
-
-        if (!id || !title) continue
-        popularSection_Array.push(App.createPartialSourceManga({
-            mangaId: id,
-            image: image,
-            title: decodeHTMLEntity(title)
-        }))
-    }
-
-    popularSection.items = popularSection_Array
-    sectionCallback(popularSection)
+const imageUrl = (raw?: string): string => {
+    const value = raw?.trim() ?? ''
+    if (value.startsWith('//')) return 'https:' + value
+    if (value.startsWith('/')) return domain + value
+    return /^https:\/\//i.test(value) ? value : ''
 }
 
-export const parseViewMore = ($: CheerioAPI): PartialSourceManga[] => {
-    const comics: PartialSourceManga[] = []
-    const collectedIds: string[] = []
-
-    for (const item of $('div.media').toArray()) {
-        let image: string = $('div.media-left > a > img', item).first().attr('src') ?? ''
-        if (image.startsWith('/')) image = 'https:' + image
-
-        const title: string = $('h5.media-heading > a > strong', item).first().text().trim() ?? ''
-        const id: string = $('h5.media-heading > a', item).attr('href')?.split('/').pop() ?? ''
-        const subtitle: string = $('div.media-body > div > a', item).first().text().trim() ?? ''
-
-        if (!id || !title || collectedIds.includes(id)) continue
-        comics.push(App.createPartialSourceManga({
-            mangaId: id,
-            image: image,
-            title: decodeHTMLEntity(title),
-            subtitle: subtitle
-        }))
-        collectedIds.push(id)
-
-    }
-    return comics
+const comicId = (href?: string): string => {
+    const path = (href ?? '').replace(/^https:\/\/readcomicsonline\.ru(?=\/)/i, '')
+    return path.match(/^\/?comic\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i)?.[1] ?? ''
 }
+
+export const parseCatalogue = ($: CheerioAPI): PartialSourceManga[] => {
+    const results: PartialSourceManga[] = []
+    const seen = new Set<string>()
+    for (const card of $('div.comic-list-layout .grid > .group').toArray()) {
+        const link = $('a.block.text-sm.font-semibold[href]', card).first()
+        const id = comicId(link.attr('href'))
+        const title = decodeHTMLEntity(link.text().trim())
+        if (!id || !title || seen.has(id)) continue
+        const cover = $('img', card).first()
+        results.push(App.createPartialSourceManga({
+            mangaId: id, title, image: imageUrl(cover.attr('data-src') || cover.attr('src'))
+        }))
+        seen.add(id)
+    }
+    return results
+}
+
+export const hasNextPage = ($: CheerioAPI): boolean => $('nav a[rel="next"][href]').length > 0
 
 export const parseSearch = (data: string): PartialSourceManga[] => {
     const comics: PartialSourceManga[] = []
     const collectedIds: string[] = []
 
-    const parsedData = JSON.parse(data)
+    let parsedData: any
+    try { parsedData = JSON.parse(data) } catch {
+        throw new Error('ReadComicsOnline search returned an unexpected response.')
+    }
+    if (!Array.isArray(parsedData?.suggestions)) throw new Error('ReadComicsOnline search format has changed.')
     for (const item of parsedData.suggestions) {
-        const id: string = item.data
+        const id: string = typeof item?.data === 'string' ? item.data : ''
+        if (!/^[a-z0-9_-]+$/i.test(id)) continue
         const image = `https://readcomicsonline.ru/uploads/manga/${id}/cover/cover_250x350.jpg`
-        const title: string = item.value
+        const title: string = typeof item?.value === 'string' ? item.value : ''
 
         if (!id || !title || collectedIds.includes(id)) continue
         comics.push(App.createPartialSourceManga({
@@ -234,20 +168,4 @@ export const parseSearch = (data: string): PartialSourceManga[] => {
     }
 
     return comics
-}
-
-export const isLastPage = ($: CheerioAPI): boolean => {
-    let isLast = false
-    const pages: number[] = []
-
-    for (const page of $('li', 'ul.pagination').toArray()) {
-        const p = Number($(page).text().trim())
-        if (isNaN(p)) continue
-        pages.push(p)
-    }
-
-    const lastPage = Math.max(...pages)
-    const currentPage = Number($('li.active').text().trim())
-    if (currentPage >= lastPage) isLast = true
-    return isLast
 }

@@ -36,6 +36,68 @@ for (const id of retainedIds) {
     assert.equal(typeof context.Sources?.[id], 'function', id + ' did not initialize')
     assert.equal(typeof context.Sources[id].prototype.getHomePageSections, 'function', id + ' lacks Discover implementation')
     console.log('PASS: ' + id + ' initialization (no Buffer or atob)')
+    if (id === 'ReadAllComics') {
+        const disabled = new context.Sources[id]()
+        const before = requests.length
+        assert.equal(info.version, '1.0.2')
+        assert.equal(info.websiteBaseURL, 'https://github.com/Vishingvell/Paperback-Extensions-0.8#source-status')
+        assert.equal(info.intents & 16, 0, 'Cloudflare browser intent must be disabled')
+        assert(!readFileSync(path, 'utf8').toLowerCase().includes('readallcomics.com'))
+        assert.match(disabled.getMangaShareUrl('example'), /^https:\/\/github\.com\/Vishingvell\/Paperback-Extensions-0\.8#source-status$/)
+        for (const call of [
+            () => disabled.getHomePageSections(() => assert.fail('Unexpected section')),
+            () => disabled.getMangaDetails('example'),
+            () => disabled.getChapters('example'),
+            () => disabled.getChapterDetails('example', '1'),
+            () => disabled.getSearchResults({ title: 'example' }),
+            () => disabled.getViewMoreItems('example', {}),
+            () => disabled.getCloudflareBypassRequestAsync()
+        ]) await assert.rejects(call, /ReadAllComics is unavailable/)
+        assert.equal(requests.length, before)
+        console.log('PASS: ReadAllComics fully isolated; no network requests or former domain links')
+    }
+    if (id === 'ReadComicsOnline') {
+        const comics = new context.Sources[id]()
+        const card = '<div class="group"><a class="block text-sm font-semibold" href="/comic/example">Example &amp; Test</a><img src="/cover.jpg"></div>'
+        const listing = '<div class="comic-list-layout"><div class="grid">' + card + card +
+            '<div class="group"><a class="block text-sm font-semibold" href="https://unrelated.test/comic/other">External</a></div></div></div>'
+        const nextLink = '<nav><a rel="next" href="?page=2">Next</a></nav>'
+        responder = () => ({ status: 200, data: listing + nextLink })
+        const sections = []
+        await comics.getHomePageSections(section => sections.push(section))
+        assert.deepEqual(sections.map(x => x.id), ['latest_comic', 'popular_comic'])
+        assert(sections.every(x => x.items.length === 1 && x.items[0].mangaId === 'example' && x.containsMoreItems))
+        assert.equal(sections[0].items[0].image, 'https://readcomicsonline.ru/cover.jpg')
+        assert.equal(sections[0].items[0].title, 'Example & Test')
+        assert.deepEqual(requests.slice(-2).map(r => r.url), [
+            'https://readcomicsonline.ru/comic-list?sort=latest&page=1',
+            'https://readcomicsonline.ru/comic-list?sort=views&page=1'
+        ])
+        assert.equal((await comics.getViewMoreItems('popular_comic', { page: 2 })).metadata.page, 3)
+        assert(requests.at(-1).url.endsWith('sort=views&page=2'))
+        responder = () => ({ status: 200, data: listing })
+        assert.equal((await comics.getViewMoreItems('latest_comic', {})).metadata, undefined)
+        responder = () => ({ status: 200, data: '<h1 class="text-2xl">Example &amp; Test</h1><img class="w-full rounded-xl" src="/cover.jpg"><p class="mt-5 text-sm">Description</p><div class="overflow-hidden border-ink-600"><a href="/comic/example/issue-2"><span class="text-brand-400">Issue 2</span><span class="text-slate-500">24 Dec 2026</span></a></div>' })
+        const details = await comics.getMangaDetails('example')
+        assert.equal(details.mangaInfo.titles[0], 'Example & Test')
+        assert.equal(details.mangaInfo.image, 'https://readcomicsonline.ru/cover.jpg')
+        const chapters = await comics.getChapters('example')
+        assert.equal(chapters.length, 1)
+        assert.equal(chapters[0].id, 'issue-2')
+        assert.equal(chapters[0].chapNum, 2)
+        responder = () => ({ status: 200, data: '<div id="reader-all"><img data-src="/fixture-page.jpg"><img src="//cdn.example.test/fixture.jpg"></div>' })
+        const chapter = await comics.getChapterDetails('example', 'issue-2')
+        assert.deepEqual(Array.from(chapter.pages), ['https://readcomicsonline.ru/fixture-page.jpg', 'https://cdn.example.test/fixture.jpg'])
+        responder = () => ({ status: 200, data: JSON.stringify({ suggestions: [{ data: 'example', value: 'Example &amp; Test' }] }) })
+        assert.equal((await comics.getSearchResults({ title: 'A & B' })).results[0].mangaId, 'example')
+        assert(requests.at(-1).url.endsWith('query=A%20%26%20B'))
+        responder = () => ({ status: 200, data: '<html>Unrelated content</html>' })
+        await assert.rejects(() => comics.getViewMoreItems('latest_comic', {}), /catalogue is unavailable/)
+        await assert.rejects(() => comics.getSearchResults({ title: 'example' }), /unexpected response/)
+        responder = () => ({ status: 403, data: '' })
+        await assert.rejects(() => comics.getViewMoreItems('popular_comic', {}), /HTTP 403/)
+        console.log('PASS: ReadComicsOnline catalogue, pagination, metadata, search and failure handling (synthetic fixtures)')
+    }
     if (id !== 'McReader') continue
     const reader = new context.Sources[id]()
     const sections = []
