@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7f4">
-  <meta name="description" content="Unofficial compatibility updates for Paperback 0.8. Add the eight-source repository or copy its base URL.">
+  <meta name="description" content="Unofficial compatibility updates for Paperback 0.8. Add the seven-source repository or copy its base URL.">
   <title>Paperback Extensions · 0.8</title>
   <style>
     :root {
@@ -95,7 +95,7 @@
     <section class="hero">
       <span class="release">Paperback 0.8 · Community update</span>
       <h1>Paperback Extensions 0.8</h1>
-      <p class="lede">Unofficial compatibility updates for eight sources in the original extension collection.</p>
+      <p class="lede">Unofficial compatibility updates for seven sources in the original extension collection.</p>
     </section>
     <section class="install" aria-labelledby="install-title">
       <h2 id="install-title">Install the repository</h2>
@@ -113,17 +113,16 @@
     <aside class="notice">
       <strong>Unofficial and unverified</strong>
       <p>Not an official Paperback or upstream release. The sources passed build and synthetic compatibility checks, but iOS and live website functionality have not been verified. This is not a security-reviewed release.</p>
-      <p><strong>Source status:</strong> A defunct source was removed. ReadComicsOnline is experimental: the website loads in a browser, but Paperback session access is not verified. MangaHasu and Mangahub remain pending connectivity confirmation.</p>
+      <p><strong>Source status:</strong> Two defunct sources were removed. ReadComicsOnline is experimental: the website loads in a browser, but Paperback session access is not verified. Mangahub remains live-unverified.</p>
     </aside>
     <section class="sources" aria-labelledby="sources-title">
       <div class="section-heading">
         <h2 id="sources-title">Source collection</h2>
-        <span class="source-count" id="source-count">8 extensions</span>
+        <span class="source-count" id="source-count">7 extensions</span>
       </div>
       <ul class="source-list" id="source-list">
           <li class="source"><span class="source-name">MangaDemon</span><span class="source-version">v1.1.4</span></li>
           <li class="source"><span class="source-name">MangaFox</span><span class="source-version">v3.0.7</span></li>
-          <li class="source"><span class="source-name">MangaHasu</span><span class="source-version">v2.0.8</span></li>
           <li class="source"><span class="source-name">MangaHere</span><span class="source-version">v3.0.6</span></li>
           <li class="source"><span class="source-name">MangaKatana</span><span class="source-version">v3.0.4</span></li>
           <li class="source"><span class="source-name">Mangahub</span><span class="source-version">v3.1.5</span></li>
@@ -163,7 +162,7 @@
       })
       .then(manifest => {
         if (!Array.isArray(manifest.sources) || !manifest.sources.length) return;
-        const retained = new Set(['MangaDemon', 'MangaFox', 'MangaHasu', 'MangaHere', 'MangaKatana', 'Mangahub', 'McReader', 'ReadComicsOnline']);
+        const retained = new Set(['MangaDemon', 'MangaFox', 'MangaHere', 'MangaKatana', 'Mangahub', 'McReader', 'ReadComicsOnline']);
         const sources = manifest.sources.filter(source => retained.has(source.id) && source.contentRating !== 'ADULT' &&
           typeof source.name === 'string' && typeof source.version === 'string');
         if (sources.length !== retained.size || new Set(sources.map(source => source.id)).size !== retained.size) return;

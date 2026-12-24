@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-24T15:26:16.670Z",
+  "buildTime": "2026-12-24T15:27:55.548Z",
   "sources": [
     {
       "id": "MangaDemon",
@@ -28,19 +28,6 @@
       "intents": 21
     },
     {
-      "id": "MangaHasu",
-      "name": "MangaHasu",
-      "author": "Netsky",
-      "desc": "Unofficial, unverified compatibility update. Extension that pulls manga from mangahasu.se",
-      "website": "https://github.com/TheNetsky",
-      "contentRating": "MATURE",
-      "version": "2.0.8",
-      "icon": "icon.png",
-      "tags": [],
-      "websiteBaseURL": "https://mangahasu.me",
-      "intents": 21
-    },
-    {
       "id": "MangaHere",
       "name": "MangaHere",
       "author": "Netsky",
@@ -51,19 +38,6 @@
       "icon": "icon.png",
       "tags": [],
       "websiteBaseURL": "https://www.mangahere.cc",
-      "intents": 21
-    },
-    {
-      "id": "MangaKatana",
-      "name": "MangaKatana",
-      "author": "Netsky",
-      "desc": "Unofficial, unverified compatibility update. Extension that pulls manga from mangakatana.com",
-      "website": "https://github.com/TheNetsky",
-      "contentRating": "MATURE",
-      "version": "3.0.4",
-      "icon": "icon.png",
-      "tags": [],
-      "websiteBaseURL": "https://mangakatana.com",
       "intents": 21
     },
     {
@@ -82,6 +56,19 @@
         }
       ],
       "websiteBaseURL": "https://mangahub.io",
+      "intents": 21
+    },
+    {
+      "id": "MangaKatana",
+      "name": "MangaKatana",
+      "author": "Netsky",
+      "desc": "Unofficial, unverified compatibility update. Extension that pulls manga from mangakatana.com",
+      "website": "https://github.com/TheNetsky",
+      "contentRating": "MATURE",
+      "version": "3.0.4",
+      "icon": "icon.png",
+      "tags": [],
+      "websiteBaseURL": "https://mangakatana.com",
       "intents": 21
     },
     {
