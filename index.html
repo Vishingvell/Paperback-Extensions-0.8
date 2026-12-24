@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f4">
+  <meta name="description" content="Unofficial compatibility updates for Paperback 0.8. Add the nine-source repository or copy its base URL.">
+  <title>Paperback Extensions · 0.8</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f4;
+      --surface: #fff;
+      --ink: #1b2825;
+      --muted: #50635d;
+      --line: #dce5df;
+      --accent: #176b51;
+      --accent-hover: #0e513c;
+      --soft: #e9f3ec;
+      --warn-bg: #fff8e8;
+      --warn-line: #e9d4a4;
+      --warn-text: #664715;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 3px solid #81bca6; outline-offset: 4px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 0 28px; }
+    .topbar { border-bottom: 1px solid var(--line); }
+    .nav { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .wordmark { font-weight: 750; letter-spacing: -0.035em; font-size: 1.08rem; }
+    .nav a { font-size: 0.9rem; color: var(--muted); font-weight: 650; text-decoration: none; }
+    .nav a:hover { text-decoration: underline; }
+    .hero { padding: 64px 0 34px; }
+    .release { display: inline-flex; align-items: center; color: var(--accent); background: var(--soft); padding: 5px 11px; border-radius: 7px; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.02em; }
+    h1 { max-width: 680px; margin: 17px 0 12px; font-size: clamp(2.25rem, 6vw, 3.65rem); letter-spacing: -0.055em; line-height: 1.1; font-weight: 760; }
+    .lede { color: var(--muted); font-size: clamp(1rem, 2vw, 1.16rem); margin: 0; max-width: 600px; }
+    .install { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px; box-shadow: 0 8px 28px rgba(28, 56, 42, 0.055); }
+    .install h2, .sources h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 8px; letter-spacing: -0.025em; }
+    .install p { margin: 0 0 20px; color: var(--muted); }
+    .add { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: #fff; background: var(--accent); padding: 14px 24px; border-radius: 10px; font-weight: 730; min-height: 52px; transition: background .15s; }
+    .add:hover { background: var(--accent-hover); }
+    .manual { border-top: 1px solid var(--line); margin-top: 25px; padding-top: 21px; }
+    .manual label { display: block; font-size: 0.9rem; font-weight: 700; margin-bottom: 9px; }
+    .url-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+    .url-group input { font: inherit; font-size: 0.86rem; color: var(--ink); min-width: 0; min-height: 44px; flex: 1 1 280px; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--bg); }
+    button.copy { border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 0.88rem; font-weight: 700; padding: 10px 16px; background: var(--surface); color: var(--accent); cursor: pointer; }
+    button.copy:hover { background: var(--soft); }
+    .manual .hint { margin: 9px 0 0; font-size: .86rem; }
+    .notice { margin-top: 22px; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 12px; padding: 17px 20px; color: var(--warn-text); font-size: .92rem; }
+    .notice strong { display: block; margin-bottom: 3px; }
+    .notice p { margin: 0; }
+    .sources { padding: 37px 0 28px; }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .section-heading h2 { margin: 0; }
+    .source-count { color: var(--muted); font-size: .88rem; white-space: nowrap; }
+    .source-list { list-style: none; display: grid; grid-template-columns: 1fr 1fr; padding: 0; margin: 0; gap: 9px; }
+    .source { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+    .source-name { font-weight: 660; min-width: 0; overflow-wrap: anywhere; }
+    .source-version { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .83rem; white-space: nowrap; }
+    footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: .87rem; }
+    footer p { margin: 0 0 9px; }
+    footer .links { display: flex; flex-wrap: wrap; gap: 5px 18px; }
+    @media (max-width: 570px) {
+      .wrap { padding: 0 18px; }
+      .nav { min-height: 60px; }
+      .hero { padding: 38px 0 24px; }
+      .install { padding: 20px; border-radius: 14px; }
+      .add { display: flex; width: 100%; }
+      .url-group input { flex-basis: 100%; }
+      button.copy { width: 100%; }
+      .source-list { grid-template-columns: 1fr; }
+      .notice { padding: 14px 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .add { transition: none; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap nav">
+      <span class="wordmark">Paperback Extensions</span>
+      <a href="https://github.com/Vishingvell/Paperback-Extensions-0.8">View on GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <span class="release">Paperback 0.8 · Community update</span>
+      <h1>Paperback Extensions 0.8</h1>
+      <p class="lede">Unofficial compatibility updates for nine sources in the original extension collection.</p>
+    </section>
+    <section class="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install the repository</h2>
+      <p>Open this page on an iPhone or iPad with Paperback 0.8 installed.</p>
+      <a class="add" href="paperback://addRepo?displayName=Paperback%20Extensions%200.8&amp;url=https%3A%2F%2Fvishingvell.github.io%2FPaperback-Extensions-0.8%2F0.8">Add to Paperback</a>
+      <div class="manual">
+        <label for="repo-url">Repository base URL</label>
+        <div class="url-group">
+          <input id="repo-url" type="url" readonly value="https://vishingvell.github.io/Paperback-Extensions-0.8/0.8" aria-describedby="copy-state">
+          <button class="copy" id="copy-url" type="button">Copy URL</button>
+        </div>
+        <p class="hint" id="copy-state" aria-live="polite">Alternatively, add this URL under External Sources in Paperback.</p>
+      </div>
+    </section>
+    <aside class="notice">
+      <strong>Unofficial and unverified</strong>
+      <p>Not an official Paperback or upstream release. The sources passed build and synthetic compatibility checks, but iOS and live website functionality have not been verified. This is not a security-reviewed release.</p>
+    </aside>
+    <section class="sources" aria-labelledby="sources-title">
+      <div class="section-heading">
+        <h2 id="sources-title">Available sources</h2>
+        <span class="source-count" id="source-count">9 extensions</span>
+      </div>
+      <ul class="source-list" id="source-list">
+          <li class="source"><span class="source-name">MangaDemon</span><span class="source-version">v1.1.4</span></li>
+          <li class="source"><span class="source-name">MangaFox</span><span class="source-version">v3.0.7</span></li>
+          <li class="source"><span class="source-name">MangaHasu</span><span class="source-version">v2.0.8</span></li>
+          <li class="source"><span class="source-name">MangaHere</span><span class="source-version">v3.0.6</span></li>
+          <li class="source"><span class="source-name">MangaKatana</span><span class="source-version">v3.0.4</span></li>
+          <li class="source"><span class="source-name">Mangahub</span><span class="source-version">v3.1.5</span></li>
+          <li class="source"><span class="source-name">McReader</span><span class="source-version">v2.0.14</span></li>
+          <li class="source"><span class="source-name">ReadAllComics</span><span class="source-version">v1.0.1</span></li>
+          <li class="source"><span class="source-name">ReadComicsOnline</span><span class="source-version">v2.0.5</span></li>
+      </ul>
+    </section>
+    <footer>
+      <p>Based on the <a href="https://github.com/TheNetsky/netskys-extensions/tree/0.8">original extension collection</a>. Original authorship and license are retained. Thanks to the community developer who provided build guidance.</p>
+      <div class="links">
+        <a href="https://github.com/Vishingvell/Paperback-Extensions-0.8/tree/compat-0.8">Source and build instructions</a>
+        <a href="https://vishingvell.github.io/Paperback-Extensions-0.8/0.8/versioning.json">Repository manifest</a>
+        <a href="https://github.com/Vishingvell/Paperback-Extensions-0.8/issues">Report an issue</a>
+      </div>
+    </footer>
+  </main>
+  <script>
+    const urlField = document.getElementById('repo-url');
+    const copyButton = document.getElementById('copy-url');
+    const copyState = document.getElementById('copy-state');
+    copyButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(urlField.value);
+        copyButton.textContent = 'Copied!';
+        copyState.textContent = 'Repository URL copied.';
+      } catch {
+        urlField.focus();
+        urlField.select();
+        copyState.textContent = 'Select and copy the repository URL manually.';
+      }
+    });
+    // Keep the list current even when a newer source build has not redeployed Pages yet.
+    fetch(urlField.value + '/versioning.json', { cache: 'no-store' })
+      .then(response => {
+        if (!response.ok) throw new Error('Manifest unavailable');
+        return response.json();
+      })
+      .then(manifest => {
+        if (!Array.isArray(manifest.sources) || !manifest.sources.length) return;
+        const sources = manifest.sources.filter(source => source.contentRating !== 'ADULT' &&
+          typeof source.name === 'string' && typeof source.version === 'string');
+        if (!sources.length) return;
+        const list = document.getElementById('source-list');
+        const nodes = sources.map(source => {
+          const item = document.createElement('li');
+          item.className = 'source';
+          const title = document.createElement('span');
+          title.className = 'source-name';
+          title.textContent = source.name;
+          const version = document.createElement('span');
+          version.className = 'source-version';
+          version.textContent = 'v' + source.version;
+          item.append(title, version);
+          return item;
+        });
+        list.replaceChildren(...nodes);
+        document.getElementById('source-count').textContent = sources.length + ' extensions';
+      })
+      .catch(() => { /* The bundled release list remains available offline. */ });
+  </script>
+</body>
+</html>
