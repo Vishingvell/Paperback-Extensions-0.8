@@ -892,7 +892,7 @@ var _Sources = (() => {
     ReadComicsOnline: () => ReadComicsOnline,
     ReadComicsOnlineInfo: () => ReadComicsOnlineInfo
   });
-  var import_types3 = __toESM(require_lib());
+  var import_types2 = __toESM(require_lib());
 
   // node_modules/cheerio/dist/browser/static.js
   var static_exports = {};
@@ -14711,24 +14711,25 @@ var _Sources = (() => {
   var load = getLoad(parse5, (dom, options) => options._useHtmlParser2 ? esm_default(dom, options) : renderWithParse5(dom));
 
   // src/ReadComicsOnline/ReadComicsOnlineParser.ts
-  var import_types2 = __toESM(require_lib());
   var import_html_entities = __toESM(require_lib2());
   var parseMangaDetails = ($2, mangaId) => {
     const titles = [];
-    titles.push((0, import_html_entities.decode)($2("h2.listmanga-header").first().text().trim()));
-    let image = $2("img", "div.boxed").attr("src") ?? "";
-    if (image.startsWith("/")) image = "https:" + image;
-    const author = $2("dd", $2("dt:contains(Type)").parent()).text().trim() ?? "";
-    const description = (0, import_html_entities.decode)($2("p", "div.manga.well").text().trim() ?? "");
+    const title = $2("h1.text-2xl").first().text().trim() || $2("h2.listmanga-header").first().text().trim();
+    if (!title) throw new Error("ReadComicsOnline details are unavailable or have changed.");
+    titles.push((0, import_html_entities.decode)(title));
+    const cover = $2("img.w-full.rounded-xl, div.boxed img").first();
+    const image = imageUrl(cover.attr("data-src") || cover.attr("src"));
+    const author = $2("div:has(> span:contains(Author:)) > a").first().text().trim() || $2("dd", $2("dt:contains(Type)").parent()).text().trim();
+    const description = (0, import_html_entities.decode)($2("p.mt-5.text-sm").first().text().trim() || $2("div.manga.well p").text().trim());
     const arrayTags = [];
-    for (const tag of $2("a", "dd.tag-links").toArray()) {
+    for (const tag of $2("dd.tag-links a, dl div:contains(Genres:) a").toArray()) {
       const label = $2(tag).text().trim();
       const id = $2(tag).attr("href")?.split("/").pop() ?? "";
       if (!id || !label) continue;
       arrayTags.push({ id, label });
     }
     const tagSections = [App.createTagSection({ id: "0", label: "genres", tags: arrayTags.map((x) => App.createTag(x)) })];
-    const rawStatus = $2("span.label").text().trim() ?? "";
+    const rawStatus = $2("div.flex.flex-wrap.gap-2 span.rounded-full, span.label").text().trim();
     let status = "Ongoing";
     if (rawStatus.toUpperCase().includes("COMPLETED")) status = "Completed";
     return App.createSourceManga({
@@ -14747,24 +14748,31 @@ var _Sources = (() => {
   var parseChapters = ($2, mangaId) => {
     const chapters = [];
     let sortingIndex = 0;
-    for (const chapter of $2("li", "ul.chapters").toArray()) {
-      const title = $2("h5.chapter-title-rtl", chapter).text().trim() ?? "";
-      const chapterId = $2("a", chapter).attr("href")?.split("/").pop()?.split("?").shift() ?? "";
-      if (!chapterId) continue;
-      const chapNum = Number(chapterId);
-      const date = new Date($2("div.date-chapter-title-rtl", chapter).last().text().trim());
-      if (!chapterId || !title) continue;
+    const candidates = $2(".overflow-hidden.border-ink-600 > a[href], ul.chapters li a[href]").toArray();
+    const seen = /* @__PURE__ */ new Set();
+    for (const anchor of candidates) {
+      const href = ($2(anchor).attr("href") ?? "").replace(/^https:\/\/readcomicsonline\.ru(?=\/)/i, "");
+      const match = href.match(/^\/?comic\/([^/?#]+)\/([^/?#]+)\/?(?:[?#].*)?$/);
+      if (!match || match[1] !== mangaId || !/^[a-z0-9_.-]+$/i.test(match[2]) || seen.has(match[2])) continue;
+      const chapterId = match[2];
+      const title = $2(".text-brand-400, h5.chapter-title-rtl", anchor).first().text().trim() || $2(anchor).text().trim();
+      if (!title) continue;
+      const parsed = Number(chapterId);
+      const chapterNumber = title.match(/(?:chapter|issue|#)\s*([0-9]+(?:\.[0-9]+)?)/i)?.[1];
+      const chapNum = Number.isFinite(parsed) ? parsed : Number(chapterNumber ?? "0");
+      const dateText = $2(".text-slate-500", anchor).first().text().trim() || $2(anchor).closest("li").find("div.date-chapter-title-rtl").last().text().trim();
+      const date = new Date(dateText);
+      seen.add(chapterId);
       chapters.push({
         id: chapterId,
         name: (0, import_html_entities.decode)(title),
         langCode: "\u{1F1EC}\u{1F1E7}",
-        chapNum: isNaN(chapNum) ? 0 : chapNum,
-        time: date,
-        sortingIndex,
+        chapNum,
+        time: Number.isNaN(date.getTime()) ? /* @__PURE__ */ new Date(0) : date,
+        sortingIndex: sortingIndex--,
         volume: 0,
         group: ""
       });
-      sortingIndex--;
     }
     if (chapters.length == 0) {
       throw new Error(`Couldn't find any chapters for mangaId: ${mangaId}!`);
@@ -14776,11 +14784,11 @@ var _Sources = (() => {
   };
   var parseChapterDetails = ($2, mangaId, chapterId) => {
     const pages = [];
-    for (const images of $2("img", "div#all").toArray()) {
-      let image = $2(images).attr("data-src")?.trim();
-      if (image.startsWith("/")) image = "https:" + image;
-      pages.push(image);
+    for (const images of $2("#reader-all img, div#all img").toArray()) {
+      const image = imageUrl($2(images).attr("data-src") || $2(images).attr("src"));
+      if (image) pages.push(image);
     }
+    if (!pages.length) throw new Error("ReadComicsOnline reader is unavailable or has changed.");
     const chapterDetails = App.createChapterDetails({
       id: chapterId,
       mangaId,
@@ -14788,103 +14796,51 @@ var _Sources = (() => {
     });
     return chapterDetails;
   };
-  var parseHomeSections = ($2, sectionCallback) => {
-    const hotSection = App.createHomeSection({
-      id: "hot_comic",
-      title: "Hot Comics",
-      containsMoreItems: false,
-      type: import_types2.HomeSectionType.singleRowNormal
-    });
-    const latestSection = App.createHomeSection({
-      id: "latest_comic",
-      title: "Latest Comics",
-      containsMoreItems: true,
-      type: import_types2.HomeSectionType.singleRowNormal
-    });
-    const popularSection = App.createHomeSection({
-      id: "popular_comic",
-      title: "Most Popular Comics",
-      containsMoreItems: true,
-      type: import_types2.HomeSectionType.singleRowNormal
-    });
-    const hotSection_Array = [];
-    for (const comic of $2("li.schedule-item", "div.carousel").toArray()) {
-      let image = $2("div.schedule-avatar > a > img", comic).first().attr("src") ?? "";
-      if (image.startsWith("/")) image = "https:" + image;
-      const title = $2("div.schedule-name", comic).first().text().trim() ?? "";
-      const id = $2("div.schedule-name > a", comic).attr("href")?.split("/").pop() ?? "";
-      const subtitle = $2("div.schedule-date", comic).first().text().trim() ?? "";
-      if (!id || !title) continue;
-      hotSection_Array.push(App.createPartialSourceManga({
-        mangaId: id,
-        image,
-        title: (0, import_html_entities.decode)(title),
-        subtitle
-      }));
-    }
-    hotSection.items = hotSection_Array;
-    sectionCallback(hotSection);
-    const latestSection_Array = [];
-    for (const comic of $2("div.media", "div.list-container > div.row").toArray()) {
-      let image = $2("div.media-left > a > img", comic).first().attr("src") ?? "";
-      if (image.startsWith("/")) image = "https:" + image;
-      const title = $2("h5.media-heading > a > strong", comic).first().text().trim() ?? "";
-      const id = $2("h5.media-heading > a", comic).attr("href")?.split("/").pop() ?? "";
-      const subtitle = $2("div.media-body > div > a", comic).first().text().trim() ?? "";
-      if (!id || !title) continue;
-      latestSection_Array.push(App.createPartialSourceManga({
-        mangaId: id,
-        image,
-        title: (0, import_html_entities.decode)(title),
-        subtitle
-      }));
-    }
-    latestSection.items = latestSection_Array;
-    sectionCallback(latestSection);
-    const popularSection_Array = [];
-    for (const comic of $2("div.media", "div.widget-container > div.panel").toArray()) {
-      let image = $2("div.media-left > a > img", comic).first().attr("src") ?? "";
-      if (image.startsWith("/")) image = "https:" + image;
-      const title = $2("h5.media-heading > a > strong", comic).first().text().trim() ?? "";
-      const id = $2("h5.media-heading > a", comic).attr("href")?.split("/").pop() ?? "";
-      if (!id || !title) continue;
-      popularSection_Array.push(App.createPartialSourceManga({
-        mangaId: id,
-        image,
-        title: (0, import_html_entities.decode)(title)
-      }));
-    }
-    popularSection.items = popularSection_Array;
-    sectionCallback(popularSection);
+  var domain = "https://readcomicsonline.ru";
+  var imageUrl = (raw) => {
+    const value = raw?.trim() ?? "";
+    if (value.startsWith("//")) return "https:" + value;
+    if (value.startsWith("/")) return domain + value;
+    return /^https:\/\//i.test(value) ? value : "";
   };
-  var parseViewMore = ($2) => {
-    const comics = [];
-    const collectedIds = [];
-    for (const item of $2("div.media").toArray()) {
-      let image = $2("div.media-left > a > img", item).first().attr("src") ?? "";
-      if (image.startsWith("/")) image = "https:" + image;
-      const title = $2("h5.media-heading > a > strong", item).first().text().trim() ?? "";
-      const id = $2("h5.media-heading > a", item).attr("href")?.split("/").pop() ?? "";
-      const subtitle = $2("div.media-body > div > a", item).first().text().trim() ?? "";
-      if (!id || !title || collectedIds.includes(id)) continue;
-      comics.push(App.createPartialSourceManga({
-        mangaId: id,
-        image,
-        title: (0, import_html_entities.decode)(title),
-        subtitle
-      }));
-      collectedIds.push(id);
-    }
-    return comics;
+  var comicId = (href) => {
+    const path = (href ?? "").replace(/^https:\/\/readcomicsonline\.ru(?=\/)/i, "");
+    return path.match(/^\/?comic\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i)?.[1] ?? "";
   };
+  var parseCatalogue = ($2) => {
+    const results = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const card of $2("div.comic-list-layout .grid > .group").toArray()) {
+      const link = $2("a.block.text-sm.font-semibold[href]", card).first();
+      const id = comicId(link.attr("href"));
+      const title = (0, import_html_entities.decode)(link.text().trim());
+      if (!id || !title || seen.has(id)) continue;
+      const cover = $2("img", card).first();
+      results.push(App.createPartialSourceManga({
+        mangaId: id,
+        title,
+        image: imageUrl(cover.attr("data-src") || cover.attr("src"))
+      }));
+      seen.add(id);
+    }
+    return results;
+  };
+  var hasNextPage = ($2) => $2('nav a[rel="next"][href]').length > 0;
   var parseSearch = (data2) => {
     const comics = [];
     const collectedIds = [];
-    const parsedData = JSON.parse(data2);
+    let parsedData;
+    try {
+      parsedData = JSON.parse(data2);
+    } catch {
+      throw new Error("ReadComicsOnline search returned an unexpected response.");
+    }
+    if (!Array.isArray(parsedData?.suggestions)) throw new Error("ReadComicsOnline search format has changed.");
     for (const item of parsedData.suggestions) {
-      const id = item.data;
+      const id = typeof item?.data === "string" ? item.data : "";
+      if (!/^[a-z0-9_-]+$/i.test(id)) continue;
       const image = `https://readcomicsonline.ru/uploads/manga/${id}/cover/cover_250x350.jpg`;
-      const title = item.value;
+      const title = typeof item?.value === "string" ? item.value : "";
       if (!id || !title || collectedIds.includes(id)) continue;
       comics.push(App.createPartialSourceManga({
         mangaId: id,
@@ -14894,36 +14850,23 @@ var _Sources = (() => {
       collectedIds.push(id);
     }
     return comics;
-  };
-  var isLastPage = ($2) => {
-    let isLast = false;
-    const pages = [];
-    for (const page of $2("li", "ul.pagination").toArray()) {
-      const p = Number($2(page).text().trim());
-      if (isNaN(p)) continue;
-      pages.push(p);
-    }
-    const lastPage = Math.max(...pages);
-    const currentPage = Number($2("li.active").text().trim());
-    if (currentPage >= lastPage) isLast = true;
-    return isLast;
   };
 
   // src/ReadComicsOnline/ReadComicsOnline.ts
   var RCO_DOMAIN = "https://readcomicsonline.ru";
   var ReadComicsOnlineInfo = {
-    version: "2.0.5",
+    version: "2.0.6",
     name: "ReadComicsOnline",
     icon: "icon.png",
     author: "Netsky",
     authorWebsite: "https://github.com/TheNetsky",
-    description: "Extension that pulls comics from readcomicsonline.ru",
-    contentRating: import_types3.ContentRating.MATURE,
+    description: "Updated catalogue routes and selectors; live access remains unverified.",
+    contentRating: import_types2.ContentRating.MATURE,
     websiteBaseURL: RCO_DOMAIN,
     sourceTags: [],
-    intents: import_types3.SourceIntents.MANGA_CHAPTERS | import_types3.SourceIntents.HOMEPAGE_SECTIONS | import_types3.SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
+    intents: import_types2.SourceIntents.MANGA_CHAPTERS | import_types2.SourceIntents.HOMEPAGE_SECTIONS | import_types2.SourceIntents.CLOUDFLARE_BYPASS_REQUIRED
   };
-  var ReadComicsOnline = class _ReadComicsOnline {
+  var ReadComicsOnline = class {
     constructor() {
       this.requestManager = App.createRequestManager({
         requestsPerSecond: 4,
@@ -14954,8 +14897,7 @@ var _Sources = (() => {
         method: "GET"
       });
       const response = await this.requestManager.schedule(request, 1);
-      this.CloudFlareError(response.status);
-      const $2 = load(response.data);
+      const $2 = load(this.validateResponse(response));
       return parseMangaDetails($2, mangaId);
     }
     async getChapters(mangaId) {
@@ -14964,8 +14906,7 @@ var _Sources = (() => {
         method: "GET"
       });
       const response = await this.requestManager.schedule(request, 1);
-      this.CloudFlareError(response.status);
-      const $2 = load(response.data);
+      const $2 = load(this.validateResponse(response));
       return parseChapters($2, mangaId);
     }
     async getChapterDetails(mangaId, chapterId) {
@@ -14974,64 +14915,61 @@ var _Sources = (() => {
         method: "GET"
       });
       const response = await this.requestManager.schedule(request, 1);
-      this.CloudFlareError(response.status);
-      const $2 = load(response.data);
+      const $2 = load(this.validateResponse(response));
       return parseChapterDetails($2, mangaId, chapterId);
     }
+    async getCatalogue(sort, page) {
+      const url = RCO_DOMAIN + "/comic-list?sort=" + sort + "&page=" + page;
+      const response = await this.requestManager.schedule(App.createRequest({ url, method: "GET" }), 1);
+      const $2 = load(this.validateResponse(response));
+      const results = parseCatalogue($2);
+      if (!$2("div.comic-list-layout").length || !results.length) {
+        throw new Error("ReadComicsOnline catalogue is unavailable or has changed; no comic entries could be parsed.");
+      }
+      return App.createPagedResults({ results, metadata: hasNextPage($2) ? { page: page + 1 } : void 0 });
+    }
     async getHomePageSections(sectionCallback) {
-      const request = App.createRequest({
-        url: RCO_DOMAIN,
-        method: "GET"
-      });
-      const response = await this.requestManager.schedule(request, 1);
-      this.CloudFlareError(response.status);
-      const $2 = load(response.data);
-      parseHomeSections($2, sectionCallback);
+      const sections = [
+        { id: "latest_comic", title: "Latest Comics", sort: "latest" },
+        { id: "popular_comic", title: "Most Popular Comics", sort: "views" }
+      ];
+      for (const section of sections) {
+        const page = await this.getCatalogue(section.sort, 1);
+        const home = App.createHomeSection({
+          id: section.id,
+          title: section.title,
+          containsMoreItems: !!page.metadata,
+          type: import_types2.HomeSectionType.singleRowNormal
+        });
+        home.items = page.results;
+        sectionCallback(home);
+      }
     }
     async getViewMoreItems(homepageSectionId, metadata) {
-      const page = metadata?.page ?? 1;
-      let param = "";
-      switch (homepageSectionId) {
-        case "latest_comic":
-          param = `?page=${page}&sortBy=last_release&asc=false`;
-          break;
-        case "popular_comic":
-          param = `?page=${page}&sortBy=views&asc=false`;
-          break;
-        default:
-          throw new Error("Requested to getViewMoreItems for a section ID which doesn't exist");
-      }
-      const request = App.createRequest({
-        url: `${RCO_DOMAIN}/filterList${param}`,
-        method: "GET"
-      });
-      const response = await this.requestManager.schedule(request, 1);
-      this.CloudFlareError(response.status);
-      const $2 = load(response.data);
-      const manga = parseViewMore($2);
-      metadata = !isLastPage($2) ? { page: page + 1 } : void 0;
-      return App.createPagedResults({
-        results: manga,
-        metadata
-      });
+      const page = Math.max(1, Number(metadata?.page) || 1);
+      if (homepageSectionId === "latest_comic") return this.getCatalogue("latest", page);
+      if (homepageSectionId === "popular_comic") return this.getCatalogue("views", page);
+      throw new Error("ReadComicsOnline: unsupported catalogue section.");
     }
     async getSearchResults(query) {
       const request = App.createRequest({
-        url: `${RCO_DOMAIN}/search?query=${encodeURI(query.title ?? "")}`,
+        url: `${RCO_DOMAIN}/search?query=${encodeURIComponent(query.title ?? "")}`,
         method: "GET"
       });
       const response = await this.requestManager.schedule(request, 1);
-      this.CloudFlareError(response.status);
-      const manga = parseSearch(response.data);
+      const manga = parseSearch(this.validateResponse(response));
       return App.createPagedResults({
         results: manga
       });
     }
-    CloudFlareError(status) {
-      if (status == 503 || status == 403) {
-        throw new Error(`CLOUDFLARE BYPASS ERROR:
-Please go to the homepage of <${_ReadComicsOnline.name}> and press the cloud icon.`);
+    validateResponse(response) {
+      if (response.status === 403 || response.status === 503) {
+        throw new Error(`ReadComicsOnline is blocked or unavailable (HTTP ${response.status}). The source has not been live-verified.`);
       }
+      if (response.status < 200 || response.status >= 300 || typeof response.data !== "string") {
+        throw new Error("ReadComicsOnline returned an unexpected response (HTTP " + response.status + ").");
+      }
+      return response.data;
     }
     async getCloudflareBypassRequestAsync() {
       return App.createRequest({

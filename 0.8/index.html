@@ -113,10 +113,11 @@
     <aside class="notice">
       <strong>Unofficial and unverified</strong>
       <p>Not an official Paperback or upstream release. The sources passed build and synthetic compatibility checks, but iOS and live website functionality have not been verified. This is not a security-reviewed release.</p>
+      <p><strong>Source status:</strong> ReadAllComics is disabled because its former domain displays unrelated content. ReadComicsOnline has an updated catalogue parser but its live response is not verified.</p>
     </aside>
     <section class="sources" aria-labelledby="sources-title">
       <div class="section-heading">
-        <h2 id="sources-title">Available sources</h2>
+        <h2 id="sources-title">Source collection</h2>
         <span class="source-count" id="source-count">9 extensions</span>
       </div>
       <ul class="source-list" id="source-list">
@@ -127,8 +128,8 @@
           <li class="source"><span class="source-name">MangaKatana</span><span class="source-version">v3.0.4</span></li>
           <li class="source"><span class="source-name">Mangahub</span><span class="source-version">v3.1.5</span></li>
           <li class="source"><span class="source-name">McReader</span><span class="source-version">v2.0.14</span></li>
-          <li class="source"><span class="source-name">ReadAllComics</span><span class="source-version">v1.0.1</span></li>
-          <li class="source"><span class="source-name">ReadComicsOnline</span><span class="source-version">v2.0.5</span></li>
+          <li class="source"><span class="source-name">ReadAllComics (Unavailable)</span><span class="source-version">v1.0.2</span></li>
+          <li class="source"><span class="source-name">ReadComicsOnline (Live unverified)</span><span class="source-version">v2.0.6</span></li>
       </ul>
     </section>
     <footer>
@@ -172,7 +173,7 @@
           item.className = 'source';
           const title = document.createElement('span');
           title.className = 'source-name';
-          title.textContent = source.name;
+          title.textContent = source.name + (source.id === 'ReadAllComics' ? ' (Unavailable)' : source.id === 'ReadComicsOnline' ? ' (Live unverified)' : '');
           const version = document.createElement('span');
           version.className = 'source-version';
           version.textContent = 'v' + source.version;
